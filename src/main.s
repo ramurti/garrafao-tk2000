@@ -144,9 +144,7 @@ Start:  sei
 :       jsr     ReadKeys            ; SPACE (pressed after the title showed) goes on
         and     #KSPACE
         bne     :-
-:       jsr     ReadKeys
-        and     #KSPACE
-        beq     :-
+        jsr     Music               ; (until SPACE)
         ; (falls into Menu)
 
 ; --- the menu: up/down choose the row, left/right the option, SPACE plays ---------------------
@@ -641,6 +639,15 @@ Buzz:   ldy     #0
         lda     cn
         and     #$7F
         sta     cn
+        jsr     Pulse
+        iny
+        iny
+        iny
+        bne     @seg
+@end:   rts
+
+; cn periods of a pulse: on cw, off cr loops of 20 cycles (silent if binv); Y kept
+Pulse:
 @p:     lda     binv
         bne     :+
         bit     SPKR
@@ -667,11 +674,53 @@ Buzz:   ldy     #0
         bne     :-
         dec     cn
         bne     @p
+        rts
+
+; the title's tune (our own, tools/mksounds.py), over and over until SPACE is pressed. Song:
+; pairs (note, length in 1/16ths), a length 0 ends it; note 0 is a rest. A note's 1/16th is
+; PitN periods of a pulse PitW on, PitR off; a short silence follows each note.
+Music:  lda     #0
+@top:   sta     mpos
+@note:  ldy     mpos
+        lda     Song+1,y
+        beq     @top                ; (A = 0)
+        sta     mlen
+        ldx     Song,y
         iny
         iny
-        iny
-        bne     @seg
-@end:   rts
+        sty     mpos
+        lda     PitW,x
+        sta     cw
+        lda     PitR,x
+        sta     cr
+        txa
+        sta     binv                ; (0: a rest, silent)
+        dec     binv
+        lda     #0
+        cpx     #0
+        beq     :+
+        sta     binv
+:
+@unit:  lda     PitN,x
+        sta     cn
+        jsr     Pulse
+        jsr     ReadKeys
+        and     #KSPACE
+        bne     @out
+        ldx     mpos                ; (the note again: Song,mpos-2)
+        dex
+        dex
+        lda     Song,x
+        tax
+        dec     mlen
+        bne     @unit
+        lda     #1                  ; the gap between notes
+        sta     binv
+        lda     #MUSGAP
+        sta     cn
+        jsr     Pulse
+        jmp     @note
+@out:   rts
 
 ; one chunk of the effect: N periods of a pulse, on W loops and off R loops; X kept
 Tone:   txa
@@ -1390,6 +1439,8 @@ mrow:   .res 1                      ; (0: 2 minutes); the active row
 tick:   .res 1                      ; frames of this second
 shotc:  .res 1                      ; the shot clock (BCD)
 shotteam: .res 1                    ; the team it runs for ($FF: none yet)
+mpos:   .res 1                      ; the tune: the next note's place in Song
+mlen:   .res 1                      ; 1/16ths left of the note playing
 whist:  .res 1                      ; blow the whistle after this frame
 rimtouch: .res 1                    ; the ball touched the rim: the shot clock starts again
 dbits:  .res 1

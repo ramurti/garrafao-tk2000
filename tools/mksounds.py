@@ -27,6 +27,9 @@ Effects:
     1: a two-tone horn, 247 and 330 Hz alternating every 25 ms (rough), 1 s
     2: three short beeps and a long one (440 Hz x 3, then 880 Hz), 1.3 s
   (the owner chose 0)
+  title tune (our own, in G major): played by Music on the title screen until SPACE. Song =
+  (note index, 1/16ths); the notes' pulses PitW/PitR (20-cycle loops, half on) and PitN
+  periods in a 1/16th (UNIT s); MUSGAP silent periods between notes.
   (no crowd: the owner tried 3 and preferred none, 30/12/2026)
 """
 import sys
@@ -115,6 +118,32 @@ BUZZER = [buzz([(220, 1200, 0.15)]),
           buzz([(440, 150, 0.5), (0, 100, 0.5)] * 3 + [(880, 700, 0.5)])]
 
 
+UNIT = 0.105                        # a 1/16th, in seconds
+NOTE = {'D4': 293.66, 'G4': 392.0, 'A4': 440.0, 'B4': 493.88, 'D5': 587.33, 'E5': 659.25,
+        'F#5': 739.99, 'G5': 783.99}
+SONG = ('D4 2 G4 2 B4 2 D5 3 B4 1 D5 4 R 2 '
+        'E5 3 D5 1 B4 2 G4 2 A4 3 B4 1 A4 4 '
+        'D4 2 G4 2 B4 2 D5 3 B4 1 D5 2 E5 2 R 2 '
+        'G5 3 F#5 1 E5 2 D5 2 B4 2 A4 2 G4 4 '
+        'R 8')
+
+
+def song():
+    toks = SONG.split()
+    pairs = [(toks[i], int(toks[i + 1])) for i in range(0, len(toks), 2)]
+    names = ['R'] + sorted({n for n, _ in pairs if n != 'R'}, key=lambda n: NOTE[n])
+    w, r, n = [], [], []
+    for name in names:
+        f = NOTE.get(name, 500.0)
+        t = round((CPU / f - 32) / 20)
+        w.append(t // 2)
+        r.append(t - t // 2)
+        n.append(round(UNIT * CPU / (20 * t + 32)))
+    assert len(pairs) * 2 < 256 and all(x <= 255 for x in w + r + n)
+    data = [b for nm, d in pairs for b in (names.index(nm), d)] + [0, 0]
+    return names, w, r, n, data
+
+
 def emit(name, chunks):
     rev = chunks[::-1]
     return [f'{name}LEN = {len(chunks)}',
@@ -141,6 +170,13 @@ def main():
         out.append(f'.if BZV = {v}')
         out.append('Buzzer: .byte ' + ','.join(f'{a},{b},{c}' for a, b, c in sg) + ',0')
         out.append('.endif')
+    names, w, r, n, data = song()
+    out += ['; the title tune: ' + ' '.join(names),
+            'MUSGAP = 6',
+            'PitW: .byte ' + ','.join(map(str, w)),
+            'PitR: .byte ' + ','.join(map(str, r)),
+            'PitN: .byte ' + ','.join(map(str, n)),
+            'Song: .byte ' + ','.join(map(str, data))]
     open(sys.argv[1], 'w').write('\n'.join(out) + '\n')
     print(sys.argv[1])
 

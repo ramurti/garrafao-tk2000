@@ -61,7 +61,7 @@ dribbling, a jump shot with an arc, steals, and a computer that keeps the score 
 | 5a | The menu (1 or 2 against 2, 2 or 4 minutes), the game clock, the 3-point line, the shot clock, the end of the game | full games in the emulator | **done** (`build/step5a.png`; a 2-minute game to the end and back to the menu; 3 points checked; `tools/testball.py` with 2 and 3 points: 0 differences) |
 | 5b | 2 against 2: the pass (a short SPACE), you control the player with the ball or the one nearest to it; the computer's teammates | full games in the emulator | **done** (`build/step5b.png`; 2- and 4-minute games to the end; passes both ways; 30 frames/s in both modes) |
 | 6 | Sounds, one at a time (bounce, rim, basket, whistle, crowd) | WAVs to choose from | **done** 30/12: bounce (step 3); rim done (the metallic clang, owner's choice 30/12); basket done (the long swish, owner's choice 30/12); whistle done (the referee's trill, owner's choice 30/12); end buzzer done (the long low buzz, owner's choice 30/12); no crowd (the owner tried 3 and preferred the game without it) |
-| 7 | Title screen, music, tape `.ct2`, disk `.dsk`, instructions | load and play in the emulator | in progress: title screen (`build/title.png`, `build/title-emu.png`; owner to see) |
+| 7 | Title screen, music, tape `.ct2`, disk `.dsk`, instructions | load and play in the emulator | in progress: title screen done (`build/title.png`, owner liked it 30/12); title tune (`build/music.wav`, owner to hear) |
 
 ## 3. The owner's decisions (29/12/2026)
 
@@ -198,6 +198,9 @@ dribbling, a jump shot with an arc, steals, and a computer that keeps the score 
   once, right after loading, while the figures are shifted (about 2 s); SPACE goes to the
   menu. Its packed picture (1.4 KB) lies where the shifts go, so it costs no memory, only tape
   time (about 6 s more for now; step 7 will pack the program).
+- **The title tune** (`tools/mksounds.py`, our own, in G major, 4 bars and a rest, about 7.5 s,
+  over and over): plays on the title screen once the figures are shifted, until SPACE. A note
+  is a square wave (the buzzer's pulse routine, 20-cycle loops); SPACE is read every 1/16th.
 - **Instructions for the player:** `INSTRUCOES.txt` (in Portuguese).
 - **The computer's level** follows the score (no separate variable now: it is computed from
   the two scores at each restart).
