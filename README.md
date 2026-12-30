@@ -55,7 +55,7 @@ dribbling, a jump shot with an arc, steals, and a computer that keeps the score 
 |---|---|---|---|
 | 0 | Study of the original, mock-ups of the court | `cmp` identical; `build/layouts.png` | **done** |
 | 1 | The court and the scoreboard drawn on the TK2000 (the chosen layout and colours) | emulator screenshot vs the mock-up | **done** (`build/shot.png`) |
-| 2 | One player who runs in 8 directions with depth, animated; keyboard | screenshots; frames per second measured | |
+| 2 | One player who runs in 8 directions with depth, animated; keyboard | screenshots; frames per second measured | **done** (`build/step2.png`, 28 frames/s) |
 | 3 | The ball: dribble, jump shot with an arc, the rim, basket or miss, rebound | a Python model of the arc vs the 6502 version, position by position | |
 | 4 | The second player and the computer (3 levels); steals; possession after a basket | scripted games in the emulator | |
 | 5 | Rules: clock, 2 and 3 points, shot clock, end of game; 1 or 2 players | full games in the emulator | |
@@ -82,11 +82,31 @@ dribbling, a jump shot with an arc, steals, and a computer that keeps the score 
   - In attack, the player with the ball.
   - In defence, the teammate nearest the ball.
   - The computer moves the other one.
+- **SPACE and who you control:** confirmed by the owner on 30/12/2026.
 - **Scoreboard:**
   - White digits drawn in whole pixel pairs, so they show no colour fringes.
   - A cyan bar under the home score (you), a red bar under the visitors (the computer).
 
-## 4. Choices that were offered (for the record)
+## 4. How the program works
+
+- **Memory:**
+  - Code and data from `$4000` to `$9FFF`.
+  - Two hi-res pages, `$2000` and `$A000`. One is shown while the other is drawn, so nothing
+    flickers.
+  - A clean copy of the court at `$D000` (the RAM under the ROM), used to erase the players.
+- **The players** (`tools/mksprites.py`):
+  - Our own figures, 7 pixel pairs wide and 24 lines tall. Each has a mask, so it covers the white
+    lines.
+  - Facing right: standing, plus 4 running poses. The left-facing ones are mirrors.
+  - Pre-shifted 7 ways (one for each pixel a pair can start at in a byte), so drawing is just
+    AND/OR. This takes 10 KB; a smaller form comes with the second team (step 4).
+- **The frame:** read the keys, move, erase the old figure from the clean court, draw the new one,
+  show the page. A fixed wait keeps about 28 frames a second; it will shrink as the work grows.
+- **Moving:** one pair sideways and one line in depth each frame, so the 8 directions come from
+  combining the arrows.
+- **Note:** the tape now takes about 80 s to load. The program will be compressed in step 7.
+
+## 5. Choices that were offered (for the record)
 
 **Layout and colours** (`build/layouts.png`; tools: `tools/mockup.py`, `tools/tkimg.py`, which
 apply the TK2000's real colour rules):
@@ -113,5 +133,6 @@ apply the TK2000's real colour rules):
 | `tools/vcs.py` | Atari 2600 simulator (py65), for the study |
 | `tools/dis2600.py`, `tools/coverage.py` | the disassembly of the studied cartridge |
 | `tools/shots.py` | screenshots of the studied cartridge |
+| `tools/mksprites.py` | the player figures, pre-shifted, and `build/sprites.png` |
 | `tools/tkimg.py`, `tools/mockup.py` | TK2000 mock-ups with the real colour rules |
 | `tools/harness/`, `tools/mkct2.py`, `tools/mkdsk.py`... | the headless emulator and the tape/disk tools (from the tk2000-port skill) |

@@ -10,7 +10,11 @@ build/court.lz: tools/mkcourt.py tools/mockup.py tools/tkimg.py tools/lz.py
 	mkdir -p build
 	$(PY) tools/mkcourt.py $@ build/court.png
 
-build/garrafao.bin: src/*.s cfg/garrafao.cfg build/court.lz
+build/sprites.inc: tools/mksprites.py tools/tkimg.py
+	mkdir -p build
+	$(PY) tools/mksprites.py $@ build/sprites.png
+
+build/garrafao.bin: src/*.s cfg/garrafao.cfg build/court.lz build/sprites.inc
 	ca65 -g -I src -I . -o build/main.o -l build/main.lst src/main.s
 	ld65 -C cfg/garrafao.cfg -m build/garrafao.map -Ln build/garrafao.lbl -o $@ build/main.o
 
