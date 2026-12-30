@@ -330,6 +330,7 @@ NewGame:
         sta     rimtouch
         sta     sndt
         sta     whist
+        sta     crowd
         lda     #$FF
         sta     shotteam
         ldx     msel                ; 1 or 2 against 2
@@ -533,15 +534,22 @@ BanHi:  .byte   >Ban0Lz, >Ban1Lz, >Ban2Lz
 WAITN   = 15                        ; chunks of about 1.3 ms (1 against 1)
 WAITN4  = 5                         ; (2 against 2)
 Wait:   ldx     waitn
+        lda     crowd               ; the crowd: one step of its loudness a frame
+        beq     @o
+        dec     crowd
 @o:     lda     sndt                ; an effect first, then the bounce
         beq     @th
         dec     sndt
         jsr     Tone
         jmp     @n
 @th:    lda     thump
-        beq     @quiet
+        beq     @cr
         dec     thump
         jsr     Thump               ; (one chunk's time)
+        jmp     @n
+@cr:    lda     crowd
+        beq     @quiet
+        jsr     Crowd
         jmp     @n
 @quiet: ldy     #0
 @i:     dey
@@ -655,6 +663,37 @@ Buzz:   ldy     #0
         iny
         bne     @seg
 @end:   rts
+
+; one chunk of the crowd: CRN slots; in each the speaker clicks if a fast noise (an 8-bit LFSR,
+; seeded from Rnd every chunk) is under the loudness CrowdEnv[frames left]; X kept
+Crowd:  txa
+        pha
+        ldy     crowd
+        lda     CrowdEnv,y
+        sta     cw
+        jsr     Rnd
+        ora     #1
+        ldx     #CRN
+@s:     asl
+        bcc     :+
+        eor     #$1D
+:       sta     cr
+        cmp     cw
+        bcs     @no
+        bit     SPKR
+        bcc     @d                  ; (always)
+@no:    nop
+        nop
+        nop
+@d:     ldy     #CRD
+:       dey
+        bne     :-
+        lda     cr
+        dex
+        bne     @s
+        pla
+        tax
+        rts
 
 ; one chunk of the effect: N periods of a pulse, on W loops and off R loops; X kept
 Tone:   txa
@@ -1372,6 +1411,7 @@ mrow:   .res 1                      ; (0: 2 minutes); the active row
 tick:   .res 1                      ; frames of this second
 shotc:  .res 1                      ; the shot clock (BCD)
 shotteam: .res 1                    ; the team it runs for ($FF: none yet)
+crowd:  .res 1                      ; the crowd cheers: frames left (0: quiet)
 whist:  .res 1                      ; blow the whistle after this frame
 rimtouch: .res 1                    ; the ball touched the rim: the shot clock starts again
 dbits:  .res 1

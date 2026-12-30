@@ -60,7 +60,7 @@ dribbling, a jump shot with an arc, steals, and a computer that keeps the score 
 | 4 | The second player and the computer (3 levels); steals; possession after a basket | scripted games in the emulator | **done** (`build/step4-seq.png`, `build/step4-block.png`; 2 minutes of play with no crash; 30 frames/s) |
 | 5a | The menu (1 or 2 against 2, 2 or 4 minutes), the game clock, the 3-point line, the shot clock, the end of the game | full games in the emulator | **done** (`build/step5a.png`; a 2-minute game to the end and back to the menu; 3 points checked; `tools/testball.py` with 2 and 3 points: 0 differences) |
 | 5b | 2 against 2: the pass (a short SPACE), you control the player with the ball or the one nearest to it; the computer's teammates | full games in the emulator | **done** (`build/step5b.png`; 2- and 4-minute games to the end; passes both ways; 30 frames/s in both modes) |
-| 6 | Sounds, one at a time (bounce, rim, basket, whistle, crowd) | WAVs to choose from | in progress: bounce done (step 3); rim done (the metallic clang, owner's choice 30/12); basket done (the long swish, owner's choice 30/12); whistle done (the referee's trill, owner's choice 30/12); end buzzer: 3 variants in `build/buzzer0.wav`, `buzzer1.wav`, `buzzer2.wav` (owner to choose; the game uses 0) |
+| 6 | Sounds, one at a time (bounce, rim, basket, whistle, crowd) | WAVs to choose from | in progress: bounce done (step 3); rim done (the metallic clang, owner's choice 30/12); basket done (the long swish, owner's choice 30/12); whistle done (the referee's trill, owner's choice 30/12); end buzzer done (the long low buzz, owner's choice 30/12); crowd (after your baskets): 3 variants in `build/crowd0.wav`, `crowd1.wav`, `crowd2.wav`, `crowd0-2x2.wav` (owner to choose; the game uses 0) |
 | 7 | Title screen, music, tape `.ct2`, disk `.dsk`, instructions | load and play in the emulator | |
 
 ## 3. The owner's decisions (29/12/2026)
@@ -189,7 +189,13 @@ dribbling, a jump shot with an arc, steals, and a computer that keeps the score 
     before SPACE counts): a pulse with long loops (20 cycles), so it can go low. Variant 0 a
     long low buzz (220 Hz, narrow pulse, 1.2 s); 1 a two-tone horn (247 and 330 Hz
     alternating every 25 ms, 1 s); 2 three short beeps and a long one (440 Hz, then 880 Hz,
-    1.3 s). `make CAFLAGS="-D BZV=1"` builds another one.
+    1.3 s). The owner chose the long low buzz (variant 0) on 30/12/2026.
+  - The crowd cheers after your baskets (not the computer's): noise played in the wait's
+    chunks (`Crowd`: a fast 8-bit noise reseeded from `Rnd` every chunk; the share of slots
+    that click is the loudness, frame by frame), after the effects and the bounce. Variant 0
+    a roar (swells in 0.2 s, holds, dies, 1.5 s); 1 a cheer with claps (a lighter hiss, a clap
+    every 5 frames, 2 s); 2 a short, lower "ooh" (0.8 s). With 2 against 2 it is quieter and
+    choppier (5 chunks a frame). `make CAFLAGS="-D CRV=1"` builds another one.
 - **Instructions for the player:** `INSTRUCOES.txt` (in Portuguese).
 - **The computer's level** follows the score (no separate variable now: it is computed from
   the two scores at each restart).

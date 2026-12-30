@@ -704,6 +704,11 @@ AtRim:  lda     #BFREE
         inc     scored
         lda     #SNET               ; the swish
         jsr     PlaySnd
+        lda     hoop                ; your basket: the crowd cheers
+        bne     :+
+        lda     #CROWDLEN
+        sta     crowd
+:
         lda     #0
         sta     vxl
         sta     vxh
