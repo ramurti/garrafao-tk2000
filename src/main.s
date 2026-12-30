@@ -1,6 +1,8 @@
 ; Garrafão: an original basketball game for the TK2000 II Color.
 ; Step 1: the court (layout A, tools/mkcourt.py) and the scoreboard.
 ; Step 2: one player (tools/mksprites.py) who runs in 8 directions, moved with the arrows.
+; Step 3: the ball (src/ball.s): dribble, jump shot with an arc, rim, board, basket, rebound;
+;         the bounce sound.
 ;
 ; Memory: code and data $4000-$9FFF; the two hi-res pages $2000 and $A000 (one is shown while
 ; the other is drawn, so nothing flickers); a clean copy of the court at $D000 (RAM under the
@@ -21,6 +23,10 @@ YMAX    = 186
 XMIN    = 0
 XMAX    = 129           ; (the figure's 3 bytes stay inside the 40 columns)
 FIGH    = 24            ; the figure's lines
+YSTEP   = 2             ; lines a frame in depth (one pair sideways)
+JUMPLEN = 20            ; frames in the air
+JUMPTOP = 10            ; the frame at the top of the jump: the best moment to let go
+SPKR    = $C030         ; toggles the speaker
 
         .zeropage
 lzsrc:  .res 2
@@ -50,6 +56,17 @@ oldcol: .res 2              ; per page: where the figure was drawn (to erase it)
 oldtop: .res 2
 frames: .res 2              ; frames drawn (to measure the speed)
 lines:  .res 1
+ow:     .res 1              ; the width in bytes of what is drawn or erased
+dpage:  .res 1              ; DrawScore: the page's high byte offset (0, $80, CLEAN-$20)
+prevk:  .res 1              ; the keys of the frame before
+pjump:  .res 1              ; frames since the jump started (0: on the floor)
+pz:     .res 1              ; the player's height over the floor (lines)
+jball:  .res 1              ; the jump started with the ball (it ends in a shot)
+oldbcol: .res 2             ; per page: where the ball was drawn ($FF: not drawn)
+oldbtop: .res 2
+thump:  .res 1              ; a bounce sound to play in this frame's wait
+dirty:  .res 1              ; the score changed: redraw it
+        .include "ballzp.s"
 
         .segment "CODE"
 
@@ -76,6 +93,7 @@ Start:  sei
         sta     clockM
         lda     #$00
         sta     clockS
+        sta     dpage
         jsr     DrawScore
         ; page 2 and the clean court get a copy of page 1
         sta     RAMHI
@@ -118,6 +136,16 @@ Start:  sei
         sta     oldtop,x
         dex
         bpl     @old
+        lda     #$FF
+        sta     oldbtop
+        sta     oldbtop+1
+        lda     #0
+        sta     pjump
+        sta     pz
+        sta     prevk
+        sta     thump
+        sta     dirty
+        jsr     BallInit
         lda     #1                  ; page 1 is shown: draw on page 2
         sta     back
         lda     #$80
@@ -125,15 +153,47 @@ Start:  sei
 
 ; --- the frame: keys, the move, erase and draw on the hidden page, show it ------------------
 Frame:  jsr     ReadKeys
+        jsr     Rnd
+        jsr     Jump
+        lda     pjump
+        bne     :+
         jsr     Move
+:       jsr     BallUpdate
+        lda     keys
+        sta     prevk
+        ; erase where the player and the ball were drawn on this page, then draw them, the one
+        ; further away first
         ldx     back
         lda     oldcol,x
         sta     col
         lda     oldtop,x
         sta     row
+        lda     #3
+        sta     ow
+        lda     #FIGH
+        sta     lines
         jsr     Erase
+        ldx     back
+        lda     oldbtop,x
+        cmp     #$FF
+        beq     :+
+        sta     row
+        lda     oldbcol,x
+        sta     col
+        lda     #2
+        sta     ow
+        lda     #5
+        sta     lines
+        jsr     Erase
+:       lda     bd
+        cmp     py
+        bcc     :+
         jsr     DrawPlayer
-        ldx     back                ; show the page just drawn
+        jsr     DrawBall
+        jmp     @shown
+:       jsr     DrawBall
+        jsr     DrawPlayer
+@shown: ldx     back                ; show the page just drawn
         lda     PAGE1,x
         txa
         eor     #1
@@ -144,18 +204,117 @@ Frame:  jsr     ReadKeys
         inc     frames
         bne     :+
         inc     frames+1
+:       lda     dirty
+        beq     :+
+        jsr     ScoreAll
 :       jsr     Wait
         jmp     Frame
 
-; the speed: a fixed wait after the work (about 30 frames a second for now)
-WAITN   = 24
+; the speed: a fixed wait after the work. The bounce sound is played inside it: the same time,
+; spent clicking the speaker.
+WAITN   = 21                        ; chunks of about 1.3 ms
 Wait:   ldx     #WAITN
-@o:     ldy     #0
+@o:     lda     thump
+        beq     @quiet
+        dec     thump
+        jsr     Thump               ; (one chunk's time)
+        jmp     @n
+@quiet: ldy     #0
 @i:     dey
         bne     @i
-        dex
+@n:     dex
         bne     @o
         rts
+
+; one chunk of the bounce: 8 slots of ~160 cycles; in each the speaker clicks or not, at random,
+; less often as the sound dies (thump counts down): a dull knock, our own
+Thump:  ldy     #8
+@s:     jsr     Rnd
+        and     #$0F
+        cmp     thump               ; thump: 6 .. 0, the chance of a click goes down with it
+        bcs     @no
+        bit     SPKR
+        jmp     @d
+@no:    nop
+        nop
+        nop
+@d:     txa
+        pha
+        ldx     #24
+:       dex
+        bne     :-
+        pla
+        tax
+        dey
+        bne     @s
+        rts
+
+; the scoreboard on both pages and the clean court
+ScoreAll:
+        lda     #0
+        sta     dirty
+        sta     dpage
+        jsr     DrawScore
+        lda     #$80
+        sta     dpage
+        jsr     DrawScore
+        lda     #CLEAN-$20
+        sta     dpage
+        jmp     DrawScore
+
+; the 8-bit random number (a Galois LFSR)
+Rnd:    lda     rnd
+        asl
+        bcc     :+
+        eor     #$1D
+:       sta     rnd
+        rts
+
+; --- the jump: SPACE pressed on the floor starts it; with the ball, letting SPACE go (or the
+; landing) shoots ---------------------------------------------------------------------------
+Jump:   lda     pjump
+        bne     @air
+        lda     keys
+        and     #$10
+        beq     @out
+        lda     prevk
+        and     #$10
+        bne     @out                ; (held from before: not a new press)
+        lda     #1
+        sta     pjump
+        lda     bstate              ; holding the ball?
+        cmp     #BHELD
+        bne     :+
+        lda     #1
+        .byte   $2C                 ; (bit abs: skips the next lda)
+:       lda     #0
+        sta     jball
+        jmp     @z
+@air:   inc     pjump
+        lda     jball
+        beq     @land
+        lda     bstate
+        cmp     #BHELD
+        bne     @land
+        lda     keys                ; SPACE let go, or the landing: the shot
+        and     #$10
+        beq     @shoot
+        lda     pjump
+        cmp     #JUMPLEN
+        bcc     @land
+@shoot: lda     #0
+        sta     jball
+        jsr     Shoot
+@land:  lda     pjump
+        cmp     #JUMPLEN
+        bcc     @z
+        lda     #0
+        sta     pjump
+@z:     ldx     pjump
+        lda     JumpZ,x
+        sta     pz
+@out:   rts
+JumpZ:  .byte   0, 3, 5, 7, 9, 10, 11, 12, 13, 13, 14, 13, 13, 12, 11, 10, 9, 7, 5, 3, 0
 
 ; --- the keys: the arrows and SPACE (keyboard matrix: row out, column 0 in) ------------------
 ReadKeys:
@@ -179,9 +338,10 @@ Move:   lda     #0
         and     #$01                ; up: away from us
         beq     :+
         lda     py
-        cmp     #YMIN+1
+        cmp     #YMIN+YSTEP
         bcc     :+
-        dec     py
+        sbc     #YSTEP
+        sta     py
         inc     moving
 :       lda     keys
         and     #$02                ; down: towards us
@@ -189,7 +349,8 @@ Move:   lda     #0
         lda     py
         cmp     #YMAX
         bcs     :+
-        inc     py
+        adc     #YSTEP
+        sta     py
         inc     moving
 :       lda     keys
         and     #$04                ; left
@@ -219,10 +380,8 @@ Move:   lda     #0
         sta     step
         rts
 
-; --- erase: the 3 bytes x 24 lines at (col, row) of the hidden page, from the clean court ---
-Erase:  lda     #FIGH
-        sta     lines
-        ldx     row
+; --- erase: ow bytes x lines lines at (col, row) of the hidden page, from the clean court ---
+Erase:  ldx     row
 @l:     lda     RowLo,x
         clc
         adc     col
@@ -235,14 +394,11 @@ Erase:  lda     #FIGH
         adc     pagehi
         sta     scr+1
         ldy     #0
-        lda     (cln),y
+:       lda     (cln),y
         sta     (scr),y
         iny
-        lda     (cln),y
-        sta     (scr),y
-        iny
-        lda     (cln),y
-        sta     (scr),y
+        cpy     ow
+        bne     :-
         inx
         dec     lines
         bne     @l
@@ -250,8 +406,12 @@ Erase:  lda     #FIGH
 
 ; --- draw the player on the hidden page and remember where -----------------------------------
 DrawPlayer:
-        ; the figure: facing * 5 + pose (0 standing; 1-4 running, a pose every 4 frames)
-        lda     step
+        ; the figure: facing * 6 + pose (0 standing; 1-4 running, a pose every 4 frames; 5 jump)
+        lda     pjump
+        beq     :+
+        lda     #5
+        bne     @pose
+:       lda     step
         beq     @pose
         lsr
         lsr
@@ -261,7 +421,7 @@ DrawPlayer:
 @pose:  ldx     facing
         beq     :+
         clc
-        adc     #5
+        adc     #6
 :       sta     tmp                 ; figure * 7 + shift
         asl
         asl
@@ -276,25 +436,72 @@ DrawPlayer:
         sta     msk
         lda     SprHi,y
         sta     msk+1
-        lda     msk                 ; the picture: 72 bytes after the mask
-        clc
-        adc     #FIGH*3
-        sta     pic
-        lda     msk+1
-        adc     #0
-        sta     pic+1
         lda     ColOf,x
         sta     col
-        lda     py
+        lda     py                  ; the top line: feet - 23 - the jump's height
         sec
         sbc     #FIGH-1
+        sec
+        sbc     pz
         sta     row
         ldx     back
         sta     oldtop,x
         lda     col
         sta     oldcol,x
+        lda     #3
+        sta     ow
         lda     #FIGH
         sta     lines
+        jmp     DrawObj
+
+; the ball (3 pairs x 5 lines, its bottom at row bd - bz); not drawn when it is above the court
+DrawBall:
+        ldx     back
+        lda     #$FF
+        sta     oldbtop,x
+        lda     bz
+        bmi     @out
+        lda     bd
+        sec
+        sbc     bz
+        bcc     @out
+        sbc     #4
+        bcc     @out
+        cmp     #13                 ; (under the scoreboard)
+        bcc     @out
+        sta     row
+        sta     oldbtop,x
+        ldy     bx
+        lda     ColOf,y
+        sta     col
+        sta     oldbcol,x
+        ldx     ShiftOf,y
+        lda     BallLo,x
+        sta     msk
+        lda     BallHi,x
+        sta     msk+1
+        lda     #2
+        sta     ow
+        lda     #5
+        sta     lines
+        jmp     DrawObj
+@out:   rts
+
+; draw: ow bytes x lines lines at (col, row) of the hidden page; msk -> the mask bytes, the
+; picture bytes after them (screen = screen AND mask OR picture)
+DrawObj:
+        ldx     ow                  ; pic = msk + ow * lines
+        lda     #0
+:       clc
+        adc     lines
+        dex
+        bne     :-
+        clc
+        adc     msk
+        sta     pic
+        lda     msk+1
+        adc     #0
+        sta     pic+1
         ldx     row
 @l:     lda     RowLo,x
         clc
@@ -304,29 +511,22 @@ DrawPlayer:
         adc     pagehi
         sta     scr+1
         ldy     #0
-        lda     (scr),y
+:       lda     (scr),y
         and     (msk),y
         ora     (pic),y
         sta     (scr),y
         iny
-        lda     (scr),y
-        and     (msk),y
-        ora     (pic),y
-        sta     (scr),y
-        iny
-        lda     (scr),y
-        and     (msk),y
-        ora     (pic),y
-        sta     (scr),y
+        cpy     ow
+        bne     :-
         lda     msk
         clc
-        adc     #3
+        adc     ow
         sta     msk
         bcc     :+
         inc     msk+1
 :       lda     pic
         clc
-        adc     #3
+        adc     ow
         sta     pic
         bcc     :+
         inc     pic+1
@@ -334,6 +534,8 @@ DrawPlayer:
         dec     lines
         bne     @l
         rts
+
+        .include "ball.s"
 
 ; --- the scoreboard: line 2, home score at column 2, the clock at 16, visitors at 33; a
 ; coloured bar under each score (cyan home, red visitors)
@@ -369,6 +571,8 @@ Bar:    sta     tmp                 ; columns x, x+1 on lines 10 and 11
         lda     RowLo + 10 + L
         sta     ptr
         lda     RowHi + 10 + L
+        clc
+        adc     dpage
         sta     ptr+1
         txa
         tay
@@ -415,6 +619,8 @@ Digit:  sta     tmp
         lda     RowLo,y
         sta     ptr
         lda     RowHi,y
+        clc
+        adc     dpage
         sta     ptr+1
         ldy     row
         lda     (glyph),y

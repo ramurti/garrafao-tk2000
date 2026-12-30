@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Garrafão's own player figures (step 2: standing and running, facing right; the left ones are
-mirrored), pre-shifted for the TK2000 and written as ca65 data.
+"""Garrafão's own player figures (standing, running, jumping, facing right; the left ones are
+mirrored) and the ball, pre-shifted for the TK2000 and written as ca65 data.
 
 One character = one pixel pair (2 pixels wide, 1 line): W white, T the team colour (cyan for
 home, red for the visitors), K opaque black, '.' transparent. 7 pairs wide, 24 lines; the feet
@@ -100,22 +100,54 @@ def fig(torso, legs):
     return [r[:W].ljust(W, '.') for r in rows]
 
 
-# facing right: 0 standing, 1-4 the running cycle
+# the jump (a shot or a rebound): arms up, the ball goes above the head
+JUMP = [
+    'W.WWW.W',
+    'W.WWW.W',
+    'W.WWW.W',
+    'W..W..W',
+    'WTTTTTW',
+    '.TTTTT.',
+    '.TTTTT.',
+    '.TTTTT.',
+    '..TTT..',
+    '..TTT..',
+    '..TTT..',
+    '..TTT..',
+    '..TTT..',
+    '.KTTTK.',
+    '.TTTTT.',
+    '.TT.TT.',
+    '.TT.TT.',
+    '.W...W.',
+    '.W..W..',
+    '..W.W..',
+    '..W.W..',
+    '..W.W..',
+    '..W.W..',
+    '.WW.WW.',
+]
+
+# our ball: 3 pairs x 5 lines, red
+BALL = ['.R.', 'RRR', 'RRR', 'RRR', '.R.']
+
+# facing right: 0 standing, 1-4 the running cycle, 5 the jump
 RIGHT = [
     fig(TORSO_DOWN, LEGS_STAND),
     fig(TORSO_SWING_A, LEGS_STRIDE),
     fig(TORSO_DOWN, LEGS_PASS),
     fig(TORSO_SWING_B, LEGS_STRIDE),
     fig(TORSO_DOWN, LEGS_PASS),
+    JUMP,
 ]
 LEFT = [[r[::-1] for r in f] for f in RIGHT]
-FIGURES = RIGHT + LEFT          # figure id = facing * 5 + pose
+FIGURES = RIGHT + LEFT          # figure id = facing * 6 + pose
 
-BITS = {'W': (1, 1), 'T': (1, 0), 'K': (0, 0)}    # T = cyan (palette 1)
+BITS = {'W': (1, 1), 'T': (1, 0), 'K': (0, 0), 'R': (0, 1)}    # T = cyan, R = red (palette 1)
 
 
-def shifted(rows, s):
-    """the 3 mask bytes and 3 picture bytes of each row, the first pair at pixel s of byte 0"""
+def shifted(rows, s, nb=3):
+    """the nb mask bytes and nb picture bytes of each row, the first pair at pixel s of byte 0"""
     out_m, out_p = [], []
     for r in rows:
         mask = [0] * 21
@@ -128,7 +160,7 @@ def shifted(rows, s):
                 mask[x] = 1
                 pic[x] = BITS[ch][k]
         m3, p3 = [], []
-        for b in range(3):
+        for b in range(nb):
             mb = sum(mask[7 * b + i] << i for i in range(7))
             pb = sum(pic[7 * b + i] << i for i in range(7))
             if mb:
@@ -143,7 +175,7 @@ def shifted(rows, s):
 
 
 def main():
-    out = ['; made by tools/mksprites.py: player figures, 10 x 7 shifts, each 24x3 mask + 24x3 picture']
+    out = ['; made by tools/mksprites.py: player figures, 12 x 7 shifts, each 24x3 mask + 24x3 picture']
     labels = []
     for f, rows in enumerate(FIGURES):
         for s in range(7):
@@ -156,10 +188,19 @@ def main():
                     out.append('        .byte ' + ','.join(f'${v:02X}' for v in r))
     out.append('SprLo:  .byte ' + ','.join(f'<{l}' for l in labels))
     out.append('SprHi:  .byte ' + ','.join(f'>{l}' for l in labels))
+    out.append('; the ball: 7 shifts, each 5x2 mask + 5x2 picture')
+    for s in range(7):
+        m, p = shifted(BALL, s, 2)
+        out.append(f'Ball_{s}:')
+        for blk in (m, p):
+            for r in blk:
+                out.append('        .byte ' + ','.join(f'${v:02X}' for v in r))
+    out.append('BallLo: .byte ' + ','.join(f'<Ball_{s}' for s in range(7)))
+    out.append('BallHi: .byte ' + ','.join(f'>Ball_{s}' for s in range(7)))
     open(sys.argv[1], 'w').write('\n'.join(out) + '\n')
     if len(sys.argv) > 2:
         sheet(sys.argv[2])
-    print(sys.argv[1], len(labels) * 144, 'bytes')
+    print(sys.argv[1], len(labels) * 144 + 140, 'bytes')
 
 
 def sheet(path):
@@ -167,10 +208,11 @@ def sheet(path):
     from tkimg import Pairs, render
     p = Pairs('K')
     p.rect(0, 50, 140, 51, 'W')
-    pal = {'W': 'W', 'T': 'C', 'K': 'K'}
+    pal = {'W': 'W', 'T': 'C', 'K': 'K', 'R': 'R'}
     for f, rows in enumerate(FIGURES):
         p.sprite(2 + f * 9, 2, rows, pal)
         p.sprite(2 + f * 9, 36, rows, pal)
+    p.sprite(112, 10, BALL, pal)
     img = render(p.encode()).crop((0, 0, 280, 62))
     img.resize((280 * 4, 62 * 4), Image.NEAREST).save(path)
 
