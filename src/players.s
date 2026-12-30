@@ -46,6 +46,8 @@ LoadP:  ldx     cur
         sta     keys
         lda     Prevk,x
         sta     prevk
+        lda     Pcharge,x
+        sta     charge
         rts
 StoreP: ldx     cur
         lda     px
@@ -66,19 +68,51 @@ StoreP: ldx     cur
         sta     Jball,x
         lda     keys
         sta     Prevk,x
+        lda     charge
+        sta     Pcharge,x
         rts
 
 ; --- the jump: SPACE pressed on the floor starts it; with the ball, letting SPACE go (or the
 ; landing) shoots
+TAPLEN  = 7                         ; 2 against 2: SPACE let go before this many frames: a pass
 Jump:   lda     pjump
         bne     @air
+        lda     charge
+        bne     @charging
         lda     keys
         and     #KSPACE
-        beq     @out
+        beq     @rts
         lda     prevk
         and     #KSPACE
-        bne     @out                ; (held from before: not a new press)
+        bne     @rts                ; (held from before: not a new press)
+        lda     np                  ; with the ball in 2 against 2: a tap or a hold?
+        cmp     #4
+        bne     @jump
+        jsr     HasBall
+        bne     @jump
         lda     #1
+        sta     charge
+@rts:   rts
+@charging:
+        jsr     HasBall
+        beq     :+
+        lda     #0                  ; (the ball was lost meanwhile)
+        sta     charge
+        rts
+:       lda     keys
+        and     #KSPACE
+        bne     @hold
+        lda     #0                  ; let go: the pass
+        sta     charge
+        jmp     Pass
+@hold:  inc     charge
+        lda     charge
+        cmp     #TAPLEN
+        bcs     :+
+        rts
+:       lda     #0                  ; held: the jump shot
+        sta     charge
+@jump:  lda     #1
         sta     pjump
         lda     #0
         sta     jball
@@ -154,6 +188,14 @@ ShotPts:
         bcc     @out
         inc     shotpts
 @out:   rts
+
+; Z set when player cur holds the ball
+HasBall:
+        lda     bstate
+        bne     :+
+        lda     holder
+        cmp     cur
+:       rts
 
 JumpZ:  .byte   0, 3, 5, 7, 9, 10, 11, 12, 13, 13, 14, 13, 13, 12, 11, 10, 9, 7, 5, 3, 0
 
@@ -314,8 +356,13 @@ Restart:
         sta     Jball,x
         sta     Keys,x
         sta     Prevk,x
-        lda     #128
-        sta     Py,x
+        lda     #112                ; (2 against 2: the second pair nearer to us)
+        cpx     #2
+        bcc     :+
+        lda     #148
+:       sta     Py,x
+        lda     #0
+        sta     Pcharge,x
         txa
         and     #1
         cmp     tmp2
@@ -340,6 +387,70 @@ Restart:
 RecvX:  .byte   50, 80
 DefX:   .byte   74, 56
 RecvFace: .byte 0, 1
+
+; --- 2 against 2: you control the home player with the ball; otherwise the one nearest to the
+; ball (the other one must be nearer by 8 to take over, so it does not flicker)
+ChooseHuman:
+        lda     np
+        cmp     #4
+        bne     @out
+        lda     bstate
+        bne     @near
+        lda     holder
+        lsr
+        bcs     @near               ; (the visitors have it)
+        lda     holder
+        jmp     @set
+@near:  ldx     human
+        lda     Pjump,x
+        bne     @out                ; (in the air: keep it)
+        jsr     Dist
+        clc
+        adc     #8
+        bcs     :+
+        sta     tmp2                ; (the current one's distance + 8)
+        lda     human
+        eor     #2
+        tax
+        jsr     Dist
+        cmp     tmp2
+        bcs     @out
+        txa
+        jmp     @set
+:       rts
+@set:   cmp     human
+        beq     @out
+        tay
+        ldx     human               ; the keys held go on with the new one
+        lda     Prevk,x
+        sta     Prevk,y
+        lda     #0
+        sta     Keys,x
+        sty     human
+@out:   rts
+
+; player X's distance to the ball: |bx - (px + 2)| + |bd - py| / 2 (at most 255); X kept
+Dist:   lda     Px,x
+        clc
+        adc     #2
+        sec
+        sbc     bx
+        bcs     :+
+        eor     #$FF
+        adc     #1
+:       sta     dsum
+        lda     Py,x
+        sec
+        sbc     bd
+        bcs     :+
+        eor     #$FF
+        adc     #1
+:       lsr
+        clc
+        adc     dsum
+        bcc     :+
+        lda     #$FF
+:       rts
 
 ; the computer's level from the lead: 3 when home leads by 6 or more, 1 when the visitors do,
 ; else 2 (so the score stays close, as in the classics)

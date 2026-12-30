@@ -59,7 +59,7 @@ dribbling, a jump shot with an arc, steals, and a computer that keeps the score 
 | 3 | The ball: dribble, jump shot with an arc, the rim, basket or miss, rebound; the bounce sound | a Python model of the arc vs the 6502 version, position by position | **done** (`tools/testball.py`: 300 shots x 150 frames, 0 differences; `build/step3-seq.png`, `build/step3-miss.png`, `build/dribble.wav`) |
 | 4 | The second player and the computer (3 levels); steals; possession after a basket | scripted games in the emulator | **done** (`build/step4-seq.png`, `build/step4-block.png`; 2 minutes of play with no crash; 30 frames/s) |
 | 5a | The menu (1 or 2 against 2, 2 or 4 minutes), the game clock, the 3-point line, the shot clock, the end of the game | full games in the emulator | **done** (`build/step5a.png`; a 2-minute game to the end and back to the menu; 3 points checked; `tools/testball.py` with 2 and 3 points: 0 differences) |
-| 5b | 2 against 2: the pass (a short SPACE), you control the player with the ball or the one nearest to it; the computer's teammates | full games in the emulator | |
+| 5b | 2 against 2: the pass (a short SPACE), you control the player with the ball or the one nearest to it; the computer's teammates | full games in the emulator | **done** (`build/step5b.png`; 2- and 4-minute games to the end; passes both ways; 30 frames/s in both modes) |
 | 6 | Sounds, one at a time (bounce, rim, basket, whistle, crowd) | WAVs to choose from | |
 | 7 | Title screen, music, tape `.ct2`, disk `.dsk`, instructions | load and play in the emulator | |
 
@@ -133,7 +133,8 @@ dribbling, a jump shot with an arc, steals, and a computer that keeps the score 
   frame); then 1 s with no steal.
 - **After a basket:** a pause of 1.5 s, then the other team restarts with the ball near the
   centre, on its own half; the defender in front of it.
-- **The tape** loads in about 65 s (step 5a added the menu and the texts; it was 50 s). Step 7
+- **The tape** loads in about 70 s (steps 5a and 5b added the menu, the texts and 2 against 2; it
+  was 50 s). Step 7
   will pack the program to shorten it.
 - **The menu** (`tools/mktext.py`, our own letters in `tools/font.py`): up/down choose the row,
   left/right the option, SPACE plays. The screen is a packed picture; the program draws only
@@ -151,10 +152,29 @@ dribbling, a jump shot with an arc, steals, and a computer that keeps the score 
 - **The end:** at 0:00 a shot on its way still counts, and so does a ball off the rim or the
   board that can still fall in. Then a box over the court says who won (or a draw); SPACE goes
   back to the menu, which keeps the last choices.
+- **2 against 2** (step 5b):
+  - Players 0 and 2 are home, 1 and 3 the visitors; they start in two pairs, one nearer to us.
+  - SPACE with the ball: let go within 7 frames (about 1/4 s) it is a pass; held longer the
+    player jumps, and letting go shoots.
+  - The pass flies in an arc to the teammate's hands in 8 + distance/4 frames. For its first
+    10 frames only the receiver can catch it; after that anyone who touches it does, so a long
+    pass can be intercepted.
+  - You control the home player with the ball; otherwise the one nearest to the ball (the other
+    must be nearer by 8 to take over, so control does not jump back and forth). A small white
+    arrow over the head shows which one.
+  - The computer moves everyone else. Without the ball, a teammate of the holder waits free on
+    the other side, in front of the hoop. A defender marks its man (0 and 1, 2 and 3): close to
+    the holder, 10 pairs away from a man without the ball. With the ball loose, the nearer of
+    each team runs to it and the other marks its man; on a pass, the receiver runs to it. The
+    computer's holder may pass after 1 s (one time in two).
+  - To keep 30 frames a second with 4 players, the players are drawn and erased by faster
+    routines made for their 3-byte width (`DrawObj3`, `Erase3`), and the frame's wait is
+    shorter in 2 against 2.
+- **Instructions for the player:** `INSTRUCOES.txt` (in Portuguese).
 - **The computer's level** follows the score (no separate variable now: it is computed from
   the two scores at each restart).
 
-### Decisions taken by the assistant in step 4 (to confirm)
+### Decisions taken by the assistant in step 4 (confirmed by the owner on 30/12/2026)
 
 - **The computer's level is automatic:** 2 when the score is close, 3 when you lead by 6 points or
   more, 1 when it leads by 6 or more. This keeps games close, as the studied cartridge does
@@ -163,13 +183,18 @@ dribbling, a jump shot with an arc, steals, and a computer that keeps the score 
 - **You attack the right hoop**; the computer attacks the left one.
 - **After a basket the players are put back** near the centre (no inbound pass from the line).
 
-### Decisions taken by the assistant in step 5a (to confirm)
+### Decisions taken by the assistant in step 5a (confirmed by the owner on 30/12/2026)
 
 - **Shot clock of 15 s** (games are short), shown over the board of the hoop being attacked,
-  as on real courts.
-- **A tied game ends as a draw** ("EMPATE!"), with no overtime. An extra minute is easy to add.
-- **In the menu, 2 against 2 can already be chosen** but still plays 1 against 1: it comes in
-  step 5b.
+  as on real courts. Confirmed by the owner on 30/12/2026.
+- **A tied game ends as a draw** ("EMPATE!"), with no overtime. Confirmed by the owner on
+  30/12/2026.
+
+### Decisions taken by the assistant in step 5b (to confirm)
+
+- **A pass can be intercepted** only after its first 10 frames (so only long passes).
+- **The computer passes** at most once per possession, after 1 s, one time in two.
+- **The mark over your player** is a small white arrow.
 
 ## 5. Choices that were offered (for the record)
 

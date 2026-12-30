@@ -130,6 +130,7 @@ JUMP = [
 
 # our ball: 3 pairs x 5 lines, red
 BALL = ['.R.', 'RRR', 'RRR', 'RRR', '.R.']
+MARK = ['.WWWWW.', '..WWW..', '...W...']     # over the head of the player you control
 
 # facing right: 0 standing, 1-4 the running cycle, 5 the jump
 RIGHT = [
@@ -209,6 +210,15 @@ def main():
                 out.append('        .byte ' + ','.join(f'${v:02X}' for v in r))
     out.append('BallLo: .byte ' + ','.join(f'<Ball_{s}' for s in range(7)))
     out.append('BallHi: .byte ' + ','.join(f'>Ball_{s}' for s in range(7)))
+    out.append('; the mark over the player you control (2 against 2): 7 shifts, 3x3 mask + 3x3 picture')
+    for s in range(7):
+        m, p = shifted(MARK, s, 3)
+        out.append(f'Mark_{s}:')
+        for blk in (m, p):
+            for r in blk:
+                out.append('        .byte ' + ','.join(f'${v:02X}' for v in r))
+    out.append('MarkLo: .byte ' + ','.join(f'<Mark_{s}' for s in range(7)))
+    out.append('MarkHi: .byte ' + ','.join(f'>Mark_{s}' for s in range(7)))
     open(sys.argv[1], 'w').write('\n'.join(out) + '\n')
     if len(sys.argv) > 2:
         sheet(sys.argv[2])

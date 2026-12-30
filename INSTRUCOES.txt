@@ -1,0 +1,134 @@
+GARRAFÃO - basquete de rua para o TK2000 II Color
+=================================================
+
+Uma partida de basquete à noite, numa quadra de rua: você (time
+ciano) contra o computador (time vermelho).
+
+
+COMO CARREGAR
+-------------
+
+1. Ligue o TK2000 e digite LOADT, depois RETURN.
+2. Toque a fita GARRAFAO.CT2 (no emulador: abra o arquivo .ct2 e dê
+   Play).
+3. A carga leva cerca de 70 segundos. Depois o próprio TK2000 prepara
+   os jogadores (2 segundos) e o menu aparece sozinho.
+
+
+O MENU
+------
+
+   TIMES   1 CONTRA 1   ou   2 CONTRA 2
+   TEMPO   2 MINUTOS    ou   4 MINUTOS
+
+- Setas para cima e para baixo: escolhem a linha (marcada com o
+  quadrado vermelho).
+- Setas para a esquerda e para a direita: escolhem a opção (marcada
+  com a barra ciano).
+- ESPAÇO: começa o jogo.
+
+O menu guarda a última escolha para a próxima partida.
+
+
+AS TECLAS
+---------
+
+O jogo inteiro usa só as setas e o ESPAÇO.
+
+- Setas: correm nas 8 direções. Para cima e para baixo o jogador vai
+  para o fundo da quadra ou para a frente dela.
+- ESPAÇO, sem a bola: pula. Serve para tentar o toco no arremesso do
+  adversário.
+- ESPAÇO, com a bola: pula. Soltar o ESPAÇO no ar arremessa. Se você
+  não soltar, o arremesso sai quando o jogador cai.
+
+No 2 contra 2, com a bola:
+
+- Um toque curto no ESPAÇO: passa a bola para o companheiro.
+- ESPAÇO segurado: pula e arremessa ao soltar.
+
+
+O ARREMESSO
+-----------
+
+- O melhor momento de soltar é no alto do pulo. Quanto mais cedo ou
+  mais tarde, mais o arremesso erra.
+- De longe também se erra mais.
+- A bola pode entrar direto, bater no aro e cair dentro, ou bater no
+  aro ou na tabela e voltar. O rebote é de quem pegar primeiro.
+
+
+QUEM VOCÊ CONTROLA NO 2 CONTRA 2
+--------------------------------
+
+- No ataque, você controla quem está com a bola.
+- Na defesa, ou com a bola solta, você controla o seu jogador mais
+  perto da bola.
+- Uma pequena seta branca sobre a cabeça mostra quem você controla.
+- O computador move o seu companheiro: no ataque ele procura um lugar
+  livre perto da cesta para receber o passe; na defesa ele marca um
+  adversário.
+
+
+AS REGRAS
+---------
+
+- Você ataca a cesta da direita. O computador ataca a da esquerda.
+- Cesta de dentro da linha pontilhada: 2 pontos. De fora dela: 3
+  pontos. Vale onde estavam os pés de quem arremessou.
+- Depois de uma cesta, o outro time recomeça com a bola, no meio da
+  quadra.
+- Roubo de bola: encostar em quem está driblando, com a bola baixa,
+  pode tirar a bola dele. Depois de um roubo há um segundo sem novo
+  roubo. O computador também rouba.
+- Toco: um jogador que está no ar pega o arremesso do adversário se a
+  bola passar pelas mãos dele.
+- Passe: nos primeiros momentos só o companheiro pode pegar a bola.
+  Um passe longo pode ser interceptado pelo adversário.
+- Relógio de posse: os números sobre a tabela da cesta atacada contam
+  15 segundos. Só correm com a bola na mão e o jogador no chão.
+  Recomeçam quando a posse muda ou quando a bola bate no aro (um passe
+  não recomeça). Se chegarem a zero, a bola vai para o outro time.
+- O relógio do jogo, no alto da tela, não para depois das cestas.
+
+
+O PLACAR
+--------
+
+   seus pontos (barra ciano)    relógio    pontos do computador (barra vermelha)
+
+
+O FIM DO JOGO
+-------------
+
+- Em 0:00, um arremesso que já estava no ar ainda vale. Uma bola que
+  bateu no aro ou na tabela também vale, se cair na cesta.
+- Uma caixa sobre a quadra diz quem venceu, ou se deu empate.
+- ESPAÇO volta ao menu.
+
+
+O COMPUTADOR
+------------
+
+O computador joga melhor ou pior conforme o placar:
+
+- Equilibrado: nível médio.
+- Você na frente por 6 pontos ou mais: ele joga melhor.
+- Ele na frente por 6 ou mais: ele relaxa.
+
+Assim a partida fica disputada até o fim.
+
+
+DICAS
+-----
+
+- Para arremessar de 3 sem a marcação em cima, contorne o defensor
+  pelo fundo ou pela frente da quadra antes de pular.
+- Na defesa, fique entre o atacante e a cesta. Encoste nele para
+  tentar o roubo, e pule quando ele pular.
+- No 2 contra 2, se o defensor colar em você, passe a bola. O
+  companheiro costuma estar livre do outro lado.
+
+
+Garrafão é um jogo original: nome, jogadores, quadra, desenhos, sons
+e programa próprios. Projeto pessoal, não destinado à distribuição.

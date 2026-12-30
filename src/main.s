@@ -5,6 +5,8 @@
 ;         the bounce sound.
 ; Step 4: the computer's player (src/cpu.s), steals and blocks, the ball to the other team
 ;         after a basket (src/players.s).
+; Step 5b: 2 against 2: the pass (a short SPACE), you control the player with the ball or the
+;         one nearest to it (a mark over its head), the computer moves the others.
 ; Step 5a: the menu (tools/mktext.py), the game clock, the shot clock (over the board of the
 ;         hoop being attacked), 3-point shots (the line from tools/mkcourt.py), the end of the
 ;         game.
@@ -73,6 +75,8 @@ jball:  .res 1              ; the jump started with the ball (it ends in a shot)
 keys:   .res 1              ; bit 0 up, 1 down, 2 left, 3 right, 4 SPACE (1 = down)
 prevk:  .res 1              ; the keys of the frame before
 moving: .res 1
+charge: .res 1              ; frames SPACE has been held with the ball before the jump (2x2)
+waitn:  .res 1              ; Wait's chunks (fewer with 4 players: more work per frame)
 back:   .res 1              ; the page being drawn: 0 = page 1 ($2000), 1 = page 2 ($A000)
 pagehi: .res 1              ; its high byte offset: 0 or $80
 frames: .res 2              ; frames drawn (to measure the speed)
@@ -84,6 +88,7 @@ dirty:  .res 1              ; the score changed: redraw it
 np:     .res 1              ; the number of players
 human:  .res 1              ; the player the keys move
 dtop:   .res 1              ; Digit: the top line
+off:    .res 2              ; DrawObj3
 ; src/shift.s
 region: .res 1
 blk:    .res 1
@@ -317,8 +322,11 @@ NewGame:
         sta     rimtouch
         lda     #$FF
         sta     shotteam
-        lda     #2                  ; (2 against 2: step 5b)
+        ldx     msel                ; 1 or 2 against 2
+        lda     NpOf,x
         sta     np
+        lda     WaitOf,x
+        sta     waitn
         ldx     #2*NPMAX-1
 @old:   lda     #20                 ; anything inside the screen: erasing it is harmless
         sta     OldCol,x
@@ -338,8 +346,12 @@ NewGame:
         lda     #$80
         sta     pagehi
 
+NpOf:   .byte   2, 4
+WaitOf: .byte   WAITN, WAITN4
+
 ; --- the frame: keys, the moves, erase and draw on the hidden page, show it -----------------
-Frame:  jsr     ReadKeys
+Frame:  jsr     ChooseHuman         ; (src/players.s: 2 against 2)
+        jsr     ReadKeys
         jsr     Rnd
         jsr     Players             ; (src/players.s: the computer's keys, jumps, moves)
         jsr     BallUpdate
@@ -503,8 +515,9 @@ BanHi:  .byte   >Ban0Lz, >Ban1Lz, >Ban2Lz
 
 ; the speed: a fixed wait after the work. The bounce sound is played inside it: the same time,
 ; spent clicking the speaker.
-WAITN   = 14                        ; chunks of about 1.3 ms
-Wait:   ldx     #WAITN
+WAITN   = 15                        ; chunks of about 1.3 ms (1 against 1)
+WAITN4  = 5                         ; (2 against 2)
+Wait:   ldx     waitn
 @o:     lda     thump
         beq     @quiet
         dec     thump
@@ -616,9 +629,9 @@ EraseAll:
         sta     row
         lda     #3
         sta     ow
-        lda     #FIGH
+        lda     #FIGH+4             ; (with the mark's lines over the head)
         sta     lines
-        jsr     Erase
+        jsr     Erase3
         inc     i
         lda     i
         cmp     np
@@ -764,6 +777,8 @@ DrawPlayer:
         adc     i
         tax
         lda     row
+        sec
+        sbc     #4                  ; (the mark's place)
         sta     OldTop,x
         lda     col
         sta     OldCol,x
@@ -771,7 +786,30 @@ DrawPlayer:
         sta     ow
         lda     #FIGH
         sta     lines
-        jmp     DrawObj
+        jsr     DrawObj3
+        lda     np                  ; 2 against 2: the mark over the player you control
+        cmp     #4
+        bne     @out
+        lda     i
+        cmp     human
+        bne     @out
+        lda     row
+        sec
+        sbc     #4
+        sta     row
+        ldx     i
+        ldy     Px,x
+        ldx     ShiftOf,y
+        lda     MarkLo,x
+        sta     msk
+        lda     MarkHi,x
+        sta     msk+1
+        lda     #3
+        sta     ow
+        lda     #3
+        sta     lines
+        jmp     DrawObj3
+@out:   rts
 
 ; the ball (3 pairs x 5 lines, its bottom at row bd - bz); not drawn when it is above the court
 DrawBall:
@@ -805,6 +843,73 @@ DrawBall:
         sta     lines
         jmp     DrawObj
 @out:   rts
+
+; the same for 3 bytes wide (the players, the mark), faster: Y runs over the whole figure
+; (mask at (msk),y, picture at (pic),y) and the screen pointer is moved back 3 bytes a line
+DrawObj3:
+        lda     lines               ; pic = msk + 3 * lines
+        asl
+        adc     lines
+        adc     msk
+        sta     pic
+        lda     msk+1
+        adc     #0
+        sta     pic+1
+        lda     col
+        sta     off
+        lda     #0
+        sta     off+1
+        tay
+        ldx     row
+@l:     lda     RowLo,x
+        clc
+        adc     off
+        sta     scr
+        lda     RowHi,x
+        adc     off+1
+        clc
+        adc     pagehi
+        sta     scr+1
+        .repeat 3
+        lda     (scr),y
+        and     (msk),y
+        ora     (pic),y
+        sta     (scr),y
+        iny
+        .endrepeat
+        lda     off
+        sec
+        sbc     #3
+        sta     off
+        bcs     :+
+        dec     off+1
+:       inx
+        dec     lines
+        bne     @l
+        rts
+
+; erase 3 bytes x lines lines at (col, row) of the hidden page, from the clean court
+Erase3: ldx     row
+@l:     lda     RowLo,x
+        sta     scr
+        sta     cln
+        lda     RowHi,x
+        clc
+        adc     #CLEAN-$20
+        sta     cln+1
+        lda     RowHi,x
+        adc     pagehi              ; (no carry: CLEAN-$20 + RowHi < $100)
+        sta     scr+1
+        ldy     col
+        .repeat 3
+        lda     (cln),y
+        sta     (scr),y
+        iny
+        .endrepeat
+        inx
+        dec     lines
+        bne     @l
+        rts
 
 ; draw: ow bytes x lines lines at (col, row) of the hidden page; msk -> the mask bytes, the
 ; picture bytes after them (screen = screen AND mask OR picture)

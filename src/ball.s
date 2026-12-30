@@ -23,6 +23,8 @@ BALLXMAX = 136
 RimX0:  .byte   118, 19
 
 BallInit:
+        lda     #0
+        sta     nocatcht
         lda     #$5A
         sta     rnd
         lda     #$A5
@@ -117,12 +119,19 @@ BallUpdate:
         sta     bz
         rts
 @free:  jsr     BallStep
-        lda     goal                ; (after a basket: nobody catches it)
+        lda     nocatcht
+        beq     :+
+        dec     nocatcht
+:       lda     goal                ; (after a basket: nobody catches it)
         bne     @out
         ; a ball near enough to a player's hands is caught; a shot on its way only by a
         ; jumping player of the other team (a block)
         ldx     #0
-@c:     lda     bstate
+@c:     lda     nocatcht            ; (a pass: its first frames only for the receiver)
+        beq     :+
+        cpx     nocatch
+        bne     @nc
+:       lda     bstate
         cmp     #BFLY
         bne     @try
         lda     Pjump,x
@@ -160,6 +169,85 @@ BallUpdate:
         cpx     np
         bne     @c
 @out:   rts
+
+; --- the pass (2 against 2): from the holder's hand to its teammate's hands, an arc of tt =
+; 8 + |dx| / 4 frames; in its first 10 frames only the receiver can catch it, then anyone who
+; touches it (an interception: a long pass is risky)
+PASSZ   = 12
+Pass:   lda     holder
+        eor     #2
+        tay
+        sty     nocatch
+        lda     #10
+        sta     nocatcht
+        lda     #4                  ; a little knock
+        sta     thump
+        lda     #BFREE
+        sta     bstate
+        lda     #0
+        sta     scored
+        sta     bxl
+        sta     bdl
+        sta     bzl
+        lda     #PASSZ
+        sta     bz
+        lda     Px,y                ; the teammate's hands
+        clc
+        adc     #2
+        sta     ex
+        lda     Py,y
+        sta     ed
+        lda     ex                  ; tt
+        sec
+        sbc     bx
+        bcs     :+
+        eor     #$FF
+        adc     #1
+:       lsr
+        lsr
+        clc
+        adc     #8
+        sta     tt
+        lda     ex                  ; x
+        sec
+        sbc     bx
+        ldx     #0
+        bcs     :+
+        dex
+:       ldy     tt
+        jsr     SDiv
+        lda     num
+        sta     vxl
+        lda     dv
+        sta     vxh
+        lda     ed                  ; depth
+        sec
+        sbc     bd
+        ldx     #0
+        bcs     :+
+        dex
+:       ldy     tt
+        jsr     SDiv
+        lda     num
+        sta     vdl
+        lda     dv
+        sta     vdh
+        ldx     tt                  ; height: back at PASSZ after tt frames: 32 * (tt - 1)
+        dex
+        txa
+        lsr
+        lsr
+        lsr
+        sta     vzh
+        txa
+        and     #7
+        asl
+        asl
+        asl
+        asl
+        asl
+        sta     vzl
+        rts
 
 DribZ:  .byte   11, 11, 10, 8, 6, 4, 2, 0, 2, 4, 6, 8, 10, 11, 11, 11
 
