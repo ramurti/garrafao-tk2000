@@ -174,20 +174,32 @@ def shifted(rows, s, nb=3):
     return out_m, out_p
 
 
+def compact(rows):
+    """per row: mask, white and team bits (16 bits each, bit i = pixel i of the figure)"""
+    out = []
+    for r in rows:
+        m = w = t = 0
+        for i, ch in enumerate(r):
+            if ch == '.':
+                continue
+            m |= 3 << (2 * i)
+            if ch == 'W':
+                w |= 3 << (2 * i)
+            elif ch == 'T':
+                t |= 3 << (2 * i)
+        out.append((m, w, t))
+    return out
+
+
 def main():
-    out = ['; made by tools/mksprites.py: player figures, 12 x 7 shifts, each 24x3 mask + 24x3 picture']
-    labels = []
+    """FigData: the 12 figures, 24 rows x (mask, white, team) little-endian words; the 6502
+    (src/shift.s) makes the 7 shifts of each figure for each team at the start. The ball is
+    pre-shifted here."""
+    out = ['; made by tools/mksprites.py: 12 figures x 24 rows x (mask, white, team), 16 bits each',
+           'FigData:']
     for f, rows in enumerate(FIGURES):
-        for s in range(7):
-            m, p = shifted(rows, s)
-            lab = f'Spr{f}_{s}'
-            labels.append(lab)
-            out.append(f'{lab}:')
-            for blk in (m, p):
-                for r in blk:
-                    out.append('        .byte ' + ','.join(f'${v:02X}' for v in r))
-    out.append('SprLo:  .byte ' + ','.join(f'<{l}' for l in labels))
-    out.append('SprHi:  .byte ' + ','.join(f'>{l}' for l in labels))
+        for m, w, t in compact(rows):
+            out.append('        .word ' + ','.join(f'${v:04X}' for v in (m, w, t)))
     out.append('; the ball: 7 shifts, each 5x2 mask + 5x2 picture')
     for s in range(7):
         m, p = shifted(BALL, s, 2)
@@ -200,7 +212,12 @@ def main():
     open(sys.argv[1], 'w').write('\n'.join(out) + '\n')
     if len(sys.argv) > 2:
         sheet(sys.argv[2])
-    print(sys.argv[1], len(labels) * 144 + 140, 'bytes')
+    print(sys.argv[1], len(FIGURES) * 144 + 140, 'bytes')
+
+
+def team_rows(rows, team):
+    """the figure in a team's colour: T stays T (cyan) for team 0, becomes R (red) for team 1"""
+    return [r.replace('T', 'R') for r in rows] if team else rows
 
 
 def sheet(path):
@@ -208,13 +225,14 @@ def sheet(path):
     from tkimg import Pairs, render
     p = Pairs('K')
     p.rect(0, 50, 140, 51, 'W')
+    p.rect(0, 16, 140, 17, 'W')
     pal = {'W': 'W', 'T': 'C', 'K': 'K', 'R': 'R'}
     for f, rows in enumerate(FIGURES):
         p.sprite(2 + f * 9, 2, rows, pal)
-        p.sprite(2 + f * 9, 36, rows, pal)
-    p.sprite(112, 10, BALL, pal)
-    img = render(p.encode()).crop((0, 0, 280, 62))
-    img.resize((280 * 4, 62 * 4), Image.NEAREST).save(path)
+        p.sprite(2 + f * 9, 36, team_rows(rows, 1), pal)
+    p.sprite(112, 64, BALL, pal)
+    img = render(p.encode()).crop((0, 0, 280, 70))
+    img.resize((280 * 4, 70 * 4), Image.NEAREST).save(path)
 
 
 if __name__ == '__main__':

@@ -3,7 +3,8 @@
 BallStep (one frame: the rim, the board, gravity, the floor, the walls, rolling) and AtRim.
 State: a dict with the names of src/ballzp.s; 8.8 values as ints (x = bx * 256 + bxl)."""
 
-RIMX0, RIMD, RIMZ = 118, 127, 77
+RIMX0 = (118, 19)      # hoop 0 (right), hoop 1 (left)
+RIMD, RIMZ = 127, 77
 BOARDX, BOARDZ0, BOARDZ1 = 123, 72, 96
 GRAV = 0x40
 BHELD, BFLY, BFREE = 0, 1, 2
@@ -17,11 +18,14 @@ def s16(v):
 
 
 def rnd(st):
-    a = st['rnd'] << 1
-    if a & 0x100:
-        a ^= 0x1D
-    st['rnd'] = a & 0xFF
-    return st['rnd']
+    """src/main.s Rnd: a 16-bit Galois LFSR (taps $B400), its low byte EOR the frame counter"""
+    v = st['rnd']
+    c = v & 1
+    v >>= 1
+    if c:
+        v ^= 0xB400
+    st['rnd'] = v
+    return (v & 0xFF) ^ (st.get('frames', 0) & 0xFF)
 
 
 def err(st):
@@ -45,11 +49,12 @@ def shoot(st, pjump):
     st['bstate'] = BFLY
     st['scored'] = 0
     st['spread'] = abs(pjump - JUMPTOP) // 2
-    dx = abs(RIMX0 - st['bx'])
+    x0 = RIMX0[st['hoop']]
+    dx = abs(x0 - st['bx'])
     st['spread'] += dx // 32
     tt = 22 + dx // 8
     e = err(st)
-    tx = (e + RIMX0) & 0xFF
+    tx = (e + x0) & 0xFF
     st['vx'] = sdiv(tx - st['bx'], tt) if True else 0
     e = err(st)
     td = (e + RIMD) & 0xFF
@@ -61,7 +66,7 @@ def shoot(st, pjump):
 
 def at_rim(st):
     st['bstate'] = BFREE
-    ex = (((st['x'] + 0x80) >> 8) - RIMX0)
+    ex = (((st['x'] + 0x80) >> 8) - RIMX0[st['hoop']])
     ed = (((st['d'] + 0x80) >> 8) - RIMD)
     st['ex'], st['ed'] = ex & 0xFF, ed & 0xFF
     if abs(ex) >= 4 or abs(ed) >= 6:
@@ -70,7 +75,8 @@ def at_rim(st):
         st['scored'] += 1
         st['vx'] = st['vd'] = 0
         st['vz'] = -0x80
-        st['points'] += 2
+        st['points'][st['hoop']] += 2
+        st['goal'] = st['hoop'] + 1
         return
     v = abs(st['vz']) >> 1
     st['vz'] = v
@@ -88,15 +94,21 @@ def ball_step(st):
             at_rim(st)
         else:
             st['flight'] -= 1
-    elif not st['scored'] and st['vz'] < 0 and st['z'] >= 0 and (st['z'] >> 8) >= RIMZ:
-        nz = s16(st['z'] + st['vz'])
-        if nz < 0 or (nz >> 8) < RIMZ:
-            at_rim(st)
-    # the board
-    if st['vx'] > 0:
-        r = ((st['x'] >> 8) + 2) & 0xFF
+    elif not st['scored']:
+        st['hoop'] = 1 if (st['x'] >> 8) < 70 else 0       # the rim of its half
+        if st['vz'] < 0 and st['z'] >= 0 and (st['z'] >> 8) >= RIMZ:
+            nz = s16(st['z'] + st['vz'])
+            if nz < 0 or (nz >> 8) < RIMZ:
+                at_rim(st)
+    # the boards
+    xh = st['x'] >> 8
+    if xh >= 70:
+        hit = st['vx'] > 0 and BOARDX <= ((xh + 2) & 0xFF) < BOARDX + 3
+    else:
+        hit = st['vx'] < 0 and 14 <= xh < 17
+    if hit:
         zh = (st['z'] >> 8) & 0xFF
-        if BOARDX <= r < BOARDX + 3 and st['z'] >= 0 and BOARDZ0 <= zh < BOARDZ1 \
+        if st['z'] >= 0 and BOARDZ0 <= zh < BOARDZ1 \
                 and (((st['d'] >> 8) - (RIMD - 8)) & 0xFF) < 17:
             st['vx'] = -(st['vx'] >> 1)
             st['bstate'] = BFREE

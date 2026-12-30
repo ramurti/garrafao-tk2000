@@ -1,12 +1,15 @@
 ; Garrafão: an original basketball game for the TK2000 II Color.
 ; Step 1: the court (layout A, tools/mkcourt.py) and the scoreboard.
-; Step 2: one player (tools/mksprites.py) who runs in 8 directions, moved with the arrows.
+; Step 2: a player (tools/mksprites.py, src/shift.s) who runs in 8 directions with the arrows.
 ; Step 3: the ball (src/ball.s): dribble, jump shot with an arc, rim, board, basket, rebound;
 ;         the bounce sound.
+; Step 4: the computer's player (src/cpu.s), steals and blocks, the ball to the other team
+;         after a basket (src/players.s).
 ;
-; Memory: code and data $4000-$9FFF; the two hi-res pages $2000 and $A000 (one is shown while
-; the other is drawn, so nothing flickers); a clean copy of the court at $D000 (RAM under the
-; ROM, RAMHI), used to erase the player.
+; Memory: code and data from $4000; the figures' shifts after them up to $9FFF, then in
+; $0800-$1FFF and $F000- (src/shift.s); the two hi-res pages $2000 and $A000 (one is shown
+; while the other is drawn, so nothing flickers); a clean copy of the court at $D000 (RAM under
+; the ROM, RAMHI), used to erase; variables in $0200-$07FF.
 
         .setcpu "6502"
 
@@ -15,18 +18,25 @@ KBIN    = $C010
 VCOLOR  = $C050
 PAGE1   = $C054         ; PAGE1 + 1: page 2
 RAMHI   = $C05B         ; RAM at $C100-$FFFF
+SPKR    = $C030         ; toggles the speaker
 CLEAN   = $D0           ; the clean court's page (high byte)
 
-; the player's limits: feet row and the figure's left pair
+; the players' limits: the feet's row and the figure's left pair
 YMIN    = 68
 YMAX    = 186
 XMIN    = 0
 XMAX    = 129           ; (the figure's 3 bytes stay inside the 40 columns)
 FIGH    = 24            ; the figure's lines
-YSTEP   = 2             ; lines a frame in depth (one pair sideways)
+YSTEP   = 2             ; lines a frame in depth
+HFRAC   = $55           ; sideways: 1 + 1/3 pairs a frame (the owner, 30/12/2026)
 JUMPLEN = 20            ; frames in the air
 JUMPTOP = 10            ; the frame at the top of the jump: the best moment to let go
-SPKR    = $C030         ; toggles the speaker
+NPMAX   = 4             ; players (2 now; 4 in 2 against 2)
+KUP     = $01
+KDOWN   = $02
+KLEFT   = $04
+KRIGHT  = $08
+KSPACE  = $10
 
         .zeropage
 lzsrc:  .res 2
@@ -44,29 +54,47 @@ scr:    .res 2              ; a screen line
 cln:    .res 2              ; the same line of the clean court
 msk:    .res 2              ; the figure's mask bytes
 pic:    .res 2              ; the figure's picture bytes
-px:     .res 1              ; the player: the figure's left pair (0-139)
+; the player being moved (a copy of its entries in the tables of src/players.s)
+cur:    .res 1
+px:     .res 1              ; the figure's left pair (0-139)
+pxf:    .res 1              ; (its fraction)
 py:     .res 1              ; the feet's row
 facing: .res 1              ; 0 right, 1 left
 step:   .res 1              ; the running cycle: counts frames
-moving: .res 1
+pjump:  .res 1              ; frames since the jump started (0: on the floor)
+pz:     .res 1              ; the height over the floor (lines)
+jball:  .res 1              ; the jump started with the ball (it ends in a shot)
 keys:   .res 1              ; bit 0 up, 1 down, 2 left, 3 right, 4 SPACE (1 = down)
+prevk:  .res 1              ; the keys of the frame before
+moving: .res 1
 back:   .res 1              ; the page being drawn: 0 = page 1 ($2000), 1 = page 2 ($A000)
 pagehi: .res 1              ; its high byte offset: 0 or $80
-oldcol: .res 2              ; per page: where the figure was drawn (to erase it)
-oldtop: .res 2
 frames: .res 2              ; frames drawn (to measure the speed)
 lines:  .res 1
 ow:     .res 1              ; the width in bytes of what is drawn or erased
 dpage:  .res 1              ; DrawScore: the page's high byte offset (0, $80, CLEAN-$20)
-prevk:  .res 1              ; the keys of the frame before
-pjump:  .res 1              ; frames since the jump started (0: on the floor)
-pz:     .res 1              ; the player's height over the floor (lines)
-jball:  .res 1              ; the jump started with the ball (it ends in a shot)
-oldbcol: .res 2             ; per page: where the ball was drawn ($FF: not drawn)
-oldbtop: .res 2
 thump:  .res 1              ; a bounce sound to play in this frame's wait
 dirty:  .res 1              ; the score changed: redraw it
+np:     .res 1              ; the number of players
+human:  .res 1              ; the player the keys move
+; src/shift.s
+region: .res 1
+blk:    .res 1
+shteam: .res 1
+shs:    .res 1
+srow:   .res 1
+m0:     .res 1
+m1:     .res 1
+mb0:    .res 1
+mb1:    .res 1
+m2:     .res 1              ; (mb2)
+p0:     .res 1
+p1:     .res 1
+pb0:    .res 1
+pb1:    .res 1
+p2:     .res 1              ; (pb2)
         .include "ballzp.s"
+        .include "cpuzp.s"
 
         .segment "CODE"
 
@@ -74,6 +102,8 @@ Start:  sei
         cld
         ldx     #$FF
         txs
+        sta     RAMHI
+        jsr     MakeSprites
         sta     VCOLOR
         sta     PAGE1
         lda     #<Court
@@ -96,7 +126,6 @@ Start:  sei
         sta     dpage
         jsr     DrawScore
         ; page 2 and the clean court get a copy of page 1
-        sta     RAMHI
         lda     #$20
         sta     ptr+1
         lda     #0
@@ -119,81 +148,43 @@ Start:  sei
         lda     ptr+1
         cmp     #$40
         bne     @copy
-        ; the player at the left of the centre, facing right
-        lda     #50
-        sta     px
-        lda     #140
-        sta     py
         lda     #0
-        sta     facing
-        sta     step
         sta     frames
         sta     frames+1
-        ldx     #1
+        sta     thump
+        sta     dirty
+        sta     human
+        lda     #2
+        sta     np
+        ldx     #2*NPMAX-1
 @old:   lda     #20                 ; anything inside the screen: erasing it is harmless
-        sta     oldcol,x
+        sta     OldCol,x
         lda     #100
-        sta     oldtop,x
+        sta     OldTop,x
         dex
         bpl     @old
         lda     #$FF
         sta     oldbtop
         sta     oldbtop+1
-        lda     #0
-        sta     pjump
-        sta     pz
-        sta     prevk
-        sta     thump
-        sta     dirty
         jsr     BallInit
+        jsr     CpuInit
+        lda     #0                  ; home starts with the ball
+        jsr     Restart
         lda     #1                  ; page 1 is shown: draw on page 2
         sta     back
         lda     #$80
         sta     pagehi
 
-; --- the frame: keys, the move, erase and draw on the hidden page, show it ------------------
+; --- the frame: keys, the moves, erase and draw on the hidden page, show it -----------------
 Frame:  jsr     ReadKeys
         jsr     Rnd
-        jsr     Jump
-        lda     pjump
-        bne     :+
-        jsr     Move
-:       jsr     BallUpdate
-        lda     keys
-        sta     prevk
-        ; erase where the player and the ball were drawn on this page, then draw them, the one
-        ; further away first
-        ldx     back
-        lda     oldcol,x
-        sta     col
-        lda     oldtop,x
-        sta     row
-        lda     #3
-        sta     ow
-        lda     #FIGH
-        sta     lines
-        jsr     Erase
-        ldx     back
-        lda     oldbtop,x
-        cmp     #$FF
-        beq     :+
-        sta     row
-        lda     oldbcol,x
-        sta     col
-        lda     #2
-        sta     ow
-        lda     #5
-        sta     lines
-        jsr     Erase
-:       lda     bd
-        cmp     py
-        bcc     :+
-        jsr     DrawPlayer
-        jsr     DrawBall
-        jmp     @shown
-:       jsr     DrawBall
-        jsr     DrawPlayer
-@shown: ldx     back                ; show the page just drawn
+        jsr     Players             ; (src/players.s: the computer's keys, jumps, moves)
+        jsr     BallUpdate
+        jsr     Steal
+        jsr     Referee
+        jsr     EraseAll
+        jsr     DrawAll
+        ldx     back                ; show the page just drawn
         lda     PAGE1,x
         txa
         eor     #1
@@ -212,7 +203,7 @@ Frame:  jsr     ReadKeys
 
 ; the speed: a fixed wait after the work. The bounce sound is played inside it: the same time,
 ; spent clicking the speaker.
-WAITN   = 21                        ; chunks of about 1.3 ms
+WAITN   = 14                        ; chunks of about 1.3 ms
 Wait:   ldx     #WAITN
 @o:     lda     thump
         beq     @quiet
@@ -231,7 +222,7 @@ Wait:   ldx     #WAITN
 Thump:  ldy     #8
 @s:     jsr     Rnd
         and     #$0F
-        cmp     thump               ; thump: 6 .. 0, the chance of a click goes down with it
+        cmp     thump
         bcs     @no
         bit     SPKR
         jmp     @d
@@ -262,123 +253,120 @@ ScoreAll:
         sta     dpage
         jmp     DrawScore
 
-; the 8-bit random number (a Galois LFSR)
-Rnd:    lda     rnd
-        asl
+; a random byte: a 16-bit Galois LFSR (taps $B400), mixed with the frame counter (an 8-bit one
+; read at fixed moments of a fixed frame repeated the same values: the computer never stole)
+Rnd:    lsr     rnd+1
+        ror     rnd
         bcc     :+
-        eor     #$1D
-:       sta     rnd
+        lda     rnd+1
+        eor     #$B4
+        sta     rnd+1
+:       lda     rnd
+        eor     frames
         rts
-
-; --- the jump: SPACE pressed on the floor starts it; with the ball, letting SPACE go (or the
-; landing) shoots ---------------------------------------------------------------------------
-Jump:   lda     pjump
-        bne     @air
-        lda     keys
-        and     #$10
-        beq     @out
-        lda     prevk
-        and     #$10
-        bne     @out                ; (held from before: not a new press)
-        lda     #1
-        sta     pjump
-        lda     bstate              ; holding the ball?
-        cmp     #BHELD
-        bne     :+
-        lda     #1
-        .byte   $2C                 ; (bit abs: skips the next lda)
-:       lda     #0
-        sta     jball
-        jmp     @z
-@air:   inc     pjump
-        lda     jball
-        beq     @land
-        lda     bstate
-        cmp     #BHELD
-        bne     @land
-        lda     keys                ; SPACE let go, or the landing: the shot
-        and     #$10
-        beq     @shoot
-        lda     pjump
-        cmp     #JUMPLEN
-        bcc     @land
-@shoot: lda     #0
-        sta     jball
-        jsr     Shoot
-@land:  lda     pjump
-        cmp     #JUMPLEN
-        bcc     @z
-        lda     #0
-        sta     pjump
-@z:     ldx     pjump
-        lda     JumpZ,x
-        sta     pz
-@out:   rts
-JumpZ:  .byte   0, 3, 5, 7, 9, 10, 11, 12, 13, 13, 14, 13, 13, 12, 11, 10, 9, 7, 5, 3, 0
 
 ; --- the keys: the arrows and SPACE (keyboard matrix: row out, column 0 in) ------------------
 ReadKeys:
         lda     #0
-        sta     keys
+        sta     tmp
         ldx     #4
 @k:     lda     KeyRow,x
         sta     KBOUT
         lda     KBIN
         lsr
-        rol     keys
+        rol     tmp
         dex
         bpl     @k
+        lda     tmp
+        ldx     human
+        sta     Keys,x
         rts
 KeyRow: .byte   $40, $20, $08, $10, $04         ; UP, DOWN, LEFT, RIGHT, SPACE (bit 0..4)
 
-; --- the move: one pair sideways and one line in depth a frame; the running cycle -----------
-Move:   lda     #0
-        sta     moving
-        lda     keys
-        and     #$01                ; up: away from us
-        beq     :+
-        lda     py
-        cmp     #YMIN+YSTEP
-        bcc     :+
-        sbc     #YSTEP
-        sta     py
-        inc     moving
-:       lda     keys
-        and     #$02                ; down: towards us
-        beq     :+
-        lda     py
-        cmp     #YMAX
-        bcs     :+
-        adc     #YSTEP
-        sta     py
-        inc     moving
-:       lda     keys
-        and     #$04                ; left
-        beq     :+
-        lda     #1
-        sta     facing
-        lda     px
-        cmp     #XMIN+1
-        bcc     :+
-        dec     px
-        inc     moving
-:       lda     keys
-        and     #$08                ; right
-        beq     :+
+; --- erase what was drawn on this page (the players, the ball) from the clean court ----------
+EraseAll:
+        lda     back                ; OldCol/OldTop: page * NPMAX + player
+        asl
+        asl
+        sta     tmp2
         lda     #0
-        sta     facing
-        lda     px
-        cmp     #XMAX
-        bcs     :+
-        inc     px
-        inc     moving
-:       lda     moving
-        beq     :+
-        inc     step
-        rts
-:       lda     #0                  ; standing: the cycle starts again
-        sta     step
-        rts
+        sta     i
+@p:     lda     tmp2
+        clc
+        adc     i
+        tax
+        lda     OldCol,x
+        sta     col
+        lda     OldTop,x
+        sta     row
+        lda     #3
+        sta     ow
+        lda     #FIGH
+        sta     lines
+        jsr     Erase
+        inc     i
+        lda     i
+        cmp     np
+        bne     @p
+        ldx     back
+        lda     oldbtop,x
+        cmp     #$FF
+        beq     @out
+        sta     row
+        lda     oldbcol,x
+        sta     col
+        lda     #2
+        sta     ow
+        lda     #5
+        sta     lines
+        jmp     Erase
+@out:   rts
+
+; --- draw the players and the ball, the furthest first (the smaller row) ---------------------
+DrawAll:
+        ldx     #0                  ; Depth: the players, then the ball
+:       lda     Py,x
+        sta     Depth,x
+        lda     #0
+        sta     Done,x
+        inx
+        cpx     np
+        bne     :-
+        lda     bd
+        sta     Depth,x
+        lda     #0
+        sta     Done,x
+        inx
+        stx     nobj
+@next:  ldx     #$FF                ; the undrawn one with the smallest depth
+        lda     #$FF
+        sta     tmp2
+        ldy     #0
+@f:     lda     Done,y
+        bne     @nf
+        lda     Depth,y
+        cmp     tmp2
+        bcc     :+
+        cpx     #$FF
+        bne     @nf
+:       sta     tmp2
+        tya
+        tax
+@nf:    iny
+        cpy     nobj
+        bne     @f
+        cpx     #$FF
+        beq     @out
+        lda     #1
+        sta     Done,x
+        cpx     np
+        beq     @ball
+        stx     i
+        jsr     DrawPlayer
+        jmp     @next
+@ball:  jsr     DrawBall
+        jmp     @next
+@out:   rts
 
 ; --- erase: ow bytes x lines lines at (col, row) of the hidden page, from the clean court ---
 Erase:  ldx     row
@@ -404,50 +392,66 @@ Erase:  ldx     row
         bne     @l
         rts
 
-; --- draw the player on the hidden page and remember where -----------------------------------
+; --- draw player i on the hidden page and remember where --------------------------------------
 DrawPlayer:
-        ; the figure: facing * 6 + pose (0 standing; 1-4 running, a pose every 4 frames; 5 jump)
-        lda     pjump
+        ; the figure: team * 12 + facing * 6 + pose (0 standing; 1-4 running, a pose every
+        ; 4 frames; 5 jump)
+        ldx     i
+        lda     Pjump,x
         beq     :+
         lda     #5
         bne     @pose
-:       lda     step
+:       lda     Step,x
         beq     @pose
         lsr
         lsr
         and     #3
         clc
         adc     #1
-@pose:  ldx     facing
+@pose:  ldy     Facing,x
         beq     :+
         clc
         adc     #6
-:       sta     tmp                 ; figure * 7 + shift
+:       sta     tmp
+        txa
+        and     #1                  ; the team: even players home, odd visitors
+        beq     :+
+        lda     #12
+:       clc
+        adc     tmp
+        sta     tmp                 ; figure * 7 + shift
         asl
         asl
         asl
         sec
         sbc     tmp
-        ldx     px
+        ldy     Px,x
         clc
-        adc     ShiftOf,x
+        adc     ShiftOf,y
         tay
         lda     SprLo,y
         sta     msk
         lda     SprHi,y
         sta     msk+1
-        lda     ColOf,x
+        ldy     Px,x
+        lda     ColOf,y
         sta     col
-        lda     py                  ; the top line: feet - 23 - the jump's height
+        lda     Py,x                ; the top line: feet - 23 - the jump's height
         sec
         sbc     #FIGH-1
         sec
-        sbc     pz
+        sbc     Pz,x
         sta     row
-        ldx     back
-        sta     oldtop,x
+        lda     back
+        asl
+        asl
+        clc
+        adc     i
+        tax
+        lda     row
+        sta     OldTop,x
         lda     col
-        sta     oldcol,x
+        sta     OldCol,x
         lda     #3
         sta     ow
         lda     #FIGH
@@ -535,7 +539,10 @@ DrawObj:
         bne     @l
         rts
 
+        .include "players.s"
+        .include "cpu.s"
         .include "ball.s"
+        .include "shift.s"
 
 ; --- the scoreboard: line 2, home score at column 2, the clock at 16, visitors at 33; a
 ; coloured bar under each score (cyan home, red visitors)
@@ -734,9 +741,22 @@ ShiftOf:
         .endrepeat
 Court:  .incbin "build/court.lz"
         .include "build/sprites.inc"
+SprFree:                            ; (the figures' shifts start here: src/shift.s)
 
         .bss
 scoreH: .res 1
 scoreV: .res 1
 clockM: .res 1
 clockS: .res 1
+SprLo:  .res 2 * 12 * 7
+SprHi:  .res 2 * 12 * 7
+OldCol: .res 2 * NPMAX              ; page * NPMAX + player: where the figure was drawn
+OldTop: .res 2 * NPMAX
+oldbcol: .res 2                     ; per page: where the ball was drawn ($FF: not drawn)
+oldbtop: .res 2
+Depth:  .res NPMAX + 1
+Done:   .res NPMAX + 1
+nobj:   .res 1
+i:      .res 1
+tmp2:   .res 1
+        .include "playersbss.s"

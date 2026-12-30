@@ -46,7 +46,8 @@ def get16(lo):
 def compare(st, f):
     asm = {'x': get16('bxl'), 'd': get16('bdl'), 'z': M.s16(get16('bzl')), 'vx': M.s16(get16('vxl')),
            'vd': M.s16(get16('vdl')), 'vz': M.s16(get16('vzl')), 'bstate': mem[lbl['bstate']],
-           'flight': mem[lbl['flight']], 'scored': mem[lbl['scored']], 'rnd': mem[lbl['rnd']]}
+           'flight': mem[lbl['flight']], 'scored': mem[lbl['scored']], 'rnd': get16('rnd'),
+           'hoop': mem[lbl['hoop']], 'goal': mem[lbl['goal']]}
     mod = {k: st[k] for k in asm}
     mod['x'] &= 0xFFFF
     mod['d'] &= 0xFFFF
@@ -60,6 +61,7 @@ def main():
     n = int(sys.argv[1]) if len(sys.argv) > 1 else 300
     R = random.Random(1)
     ends = {'in': 0, 'rim+in': 0, 'miss': 0}
+    hoops = [0, 0]
     bad = 0
     maxcyc = 0
     for case in range(n):
@@ -67,12 +69,14 @@ def main():
         bd = R.randrange(68, 187)
         pz = R.randrange(0, 15)
         pjump = R.randrange(1, 21)
-        seed = R.randrange(1, 256)
+        seed = R.randrange(1, 65536)
+        hoop = case & 1
         st = {'x': bx << 8, 'd': bd << 8, 'z': (pz + 25) << 8, 'bx': bx, 'bd': bd, 'bz': pz + 25,
-              'rnd': seed, 'points': 0, 'thump': 0}
+              'rnd': seed, 'points': [0, 0], 'thump': 0, 'hoop': hoop, 'goal': 0}
         for k, v in (('bxl', 0), ('bx', bx), ('bdl', 0), ('bd', bd), ('bzl', 0), ('bz', pz + 25),
-                     ('rnd', seed), ('pjump', pjump), ('scoreH', 0)):
-            mem[lbl[k]] = v
+                     ('rnd', seed & 0xFF), ('rnd+1', seed >> 8), ('frames', 0), ('pjump', pjump), ('scoreH', 0), ('scoreV', 0),
+                     ('hoop', hoop), ('goal', 0)):
+            mem[lbl[k.split('+')[0]] + (1 if '+' in k else 0)] = v
         call('Shoot')
         M.shoot(st, pjump)
         if not compare(st, 'shoot'):
@@ -88,14 +92,15 @@ def main():
             if not compare(st, f):
                 bad += 1
                 break
-        if mem[lbl['scoreH']] != (2 if st['points'] else 0) and st['points'] <= 2:
-            print('score differs', mem[lbl['scoreH']], st['points'])
+        if [mem[lbl['scoreH']], mem[lbl['scoreV']]] != st['points']:
+            print('score differs', mem[lbl['scoreH']], mem[lbl['scoreV']], st['points'])
             bad += 1
+        hoops[hoop] += 1 if st['scored'] else 0
         if st['scored']:
             ends['rim+in' if rimhit else 'in'] += 1
         else:
             ends['miss'] += 1
-    print(f'{n} shots, {bad} differences; ends: {ends}; BallStep at most {maxcyc} instructions')
+    print(f'{n} shots (both hoops), {bad} differences; ends: {ends}; in per hoop: {hoops}; BallStep at most {maxcyc} instructions')
     sys.exit(1 if bad else 0)
 
 

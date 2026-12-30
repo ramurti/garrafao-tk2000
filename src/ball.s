@@ -8,10 +8,9 @@
 BHELD   = 0
 BFLY    = 1
 BFREE   = 2
-RIMX0   = 118           ; the ball's left pair when it is centred on the right rim
-RIMD    = 127           ; the rim's depth (the post stands on this floor row)
-RIMZ    = 77            ; the rim's height over the floor
-BOARDX  = 123           ; the board's first pair
+RIMD    = 127           ; the rims' depth (the posts stand on this floor row)
+RIMZ    = 77            ; the rims' height over the floor
+BOARDX  = 123           ; the right board's first pair (the left one: 16, its last)
 BOARDZ0 = 72            ; the board's heights (lines over the floor at RIMD)
 BOARDZ1 = 96
 GRAV    = $40           ; 1/4 line per frame per frame
@@ -19,94 +18,132 @@ BALLDMIN = 66
 BALLDMAX = 188
 BALLXMAX = 136
 
+; the ball's left pair when it is centred on each rim: hoop 0 (right: home attacks it),
+; hoop 1 (left: the visitors)
+RimX0:  .byte   118, 19
+
 BallInit:
+        lda     #$5A
+        sta     rnd
+        lda     #$A5
+        sta     rnd+1
+        lda     #0
+        sta     goal
+        sta     hoop
+        rts
+
+; A: the player who gets the ball
+SetHolder:
+        sta     holder
         lda     #BHELD
         sta     bstate
         lda     #0
-        sta     drib
         sta     scored
-        lda     #$5A
-        sta     rnd
-        rts
+        sta     drib
+        sta     vxl
+        sta     vxh
+        sta     vdl
+        sta     vdh
+        sta     vzl
+        sta     vzh
+        lda     holder
+        and     #1
+        beq     :+
+        jmp     CpuNewSpot          ; (the computer's team: where it will shoot from)
+:       rts
 
-; every frame, after the player moved
+; every frame, after the players moved
 BallUpdate:
         lda     bstate
         bne     @free
+        ldx     holder
         lda     #0
         sta     bxl
         sta     bdl
         sta     bzl
-        lda     pjump
+        lda     Pjump,x
         bne     @over
         ; dribbling: at the front hand, a bit nearer to us than the feet (drawn over the player)
         inc     drib
         lda     drib
         and     #15
-        tax
-        lda     DribZ,x
+        tay
+        lda     DribZ,y
         sta     bz
         bne     :+
         lda     #8                  ; it touches the floor: the bounce
         sta     thump
-:       lda     facing
+:       lda     Facing,x
         bne     @left
-        lda     px
+        lda     Px,x
         clc
         adc     #5
         bne     @sx
-@left:  lda     px
+@left:  lda     Px,x
         sec
         sbc     #1
         bcs     @sx
         lda     #0
 @sx:    sta     bx
-        ldx     py
-        inx
-        stx     bd
+        lda     Py,x
+        clc
+        adc     #1
+        sta     bd
         rts
-@over:  lda     px                  ; in a jump: over the head
+@over:  lda     Px,x                ; in a jump: over the head
         clc
         adc     #2
         sta     bx
-        lda     py
+        lda     Py,x
         sta     bd
-        lda     pz
+        lda     Pz,x
         clc
         adc     #FIGH+1
         sta     bz
         rts
 @free:  jsr     BallStep
-        ; a free ball near enough to the player's hands is caught
-        lda     bstate
-        cmp     #BFREE
+        lda     goal                ; (after a basket: nobody catches it)
         bne     @out
-        lda     bz
-        bmi     @out
+        ; a ball near enough to a player's hands is caught; a shot on its way only by a
+        ; jumping player of the other team (a block)
+        ldx     #0
+@c:     lda     bstate
+        cmp     #BFLY
+        bne     @try
+        lda     Pjump,x
+        beq     @nc
+        txa
+        and     #1
+        cmp     hoop                ; (hoop = the shooter's team)
+        beq     @nc
+@try:   lda     bz
+        bmi     @nc
         sec
-        sbc     pz
+        sbc     Pz,x
         bcc     :+
         cmp     #FIGH+4
-        bcs     @out
+        bcs     @nc
 :       lda     bx
         sec
-        sbc     px
+        sbc     Px,x
         clc
         adc     #1                  ; bx - (px + 2) in -3..3: (bx - px + 1) in 0..6
         cmp     #7
-        bcs     @out
+        bcs     @nc
         lda     bd
         sec
-        sbc     py
+        sbc     Py,x
         clc
         adc     #4
         cmp     #9
-        bcs     @out
-        lda     #BHELD
-        sta     bstate
-        lda     #0
-        sta     scored
-        sta     drib
+        bcs     @nc
+        lda     #20
+        sta     stealwait
+        txa
+        jmp     SetHolder
+@nc:    inx
+        cpx     np
+        bne     @c
 @out:   rts
 
 DribZ:  .byte   11, 11, 10, 8, 6, 4, 2, 0, 2, 4, 6, 8, 10, 11, 11, 11
@@ -126,7 +163,8 @@ Shoot:
         adc     #1
 :       lsr
         sta     spread
-        lda     #RIMX0
+        ldx     hoop
+        lda     RimX0,x
         sec
         sbc     bx
         bcs     :+
@@ -151,7 +189,8 @@ Shoot:
         ; x: (RIMX0 + error - bx) / tt
         jsr     Err
         clc
-        adc     #RIMX0
+        ldx     hoop
+        adc     RimX0,x
         sec
         sbc     bx
         ldx     #0
@@ -284,6 +323,12 @@ BallStep:
         jmp     @board
 @geo:   lda     scored              ; a free ball falling through the rim's height
         bne     @board
+        ldx     #0                  ; (the rim of its half)
+        lda     bx
+        cmp     #70
+        bcs     :+
+        inx
+:       stx     hoop
         lda     vzh
         bpl     @board
         lda     bz
@@ -299,8 +344,11 @@ BallStep:
         cmp     #RIMZ
         bcs     @board
 :       jsr     AtRim
-@board: ; the board: going right, the ball's right pair at it, at its height, near its depth
-        lda     vxh
+@board: ; a board: the ball going at it, its edge on it, at its height, near its depth
+        lda     bx
+        cmp     #70
+        bcc     @lb
+        lda     vxh                 ; the right one
         bmi     @move
         ora     vxl
         beq     @move
@@ -311,7 +359,15 @@ BallStep:
         bcc     @move
         cmp     #BOARDX+3
         bcs     @move
-        lda     bz
+        bcc     @bz
+@lb:    lda     vxh                 ; the left one: the ball's left pair on 14..16
+        bpl     @move
+        lda     bx
+        cmp     #14
+        bcc     @move
+        cmp     #17
+        bcs     @move
+@bz:    lda     bz
         bmi     @move
         cmp     #BOARDZ0
         bcc     @move
@@ -322,7 +378,9 @@ BallStep:
         sbc     #RIMD-8
         cmp     #17
         bcs     @move
-        lsr     vxh                 ; back at half the speed
+        lda     vxh                 ; back at half the speed
+        cmp     #$80
+        ror     vxh
         ror     vxl
         jsr     NegVX
         lda     #BFREE
@@ -515,7 +573,8 @@ AtRim:  lda     #BFREE
         lda     bx
         adc     #0
         sec
-        sbc     #RIMX0
+        ldx     hoop
+        sbc     RimX0,x
         sta     ex
         lda     bdl
         asl
@@ -549,13 +608,16 @@ AtRim:  lda     #BFREE
         lda     #$FF
         sta     vzh                 ; -1/2
         sed
-        lda     scoreH
         clc
+        ldx     hoop                ; (scoreH, scoreV)
+        lda     scoreH,x
         adc     #2
-        sta     scoreH
+        sta     scoreH,x
         cld
         lda     #1
         sta     dirty
+        inx
+        stx     goal
 @out:   rts
 @rim:   lda     vzh                 ; up again at half the speed
         bpl     :+

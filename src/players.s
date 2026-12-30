@@ -1,0 +1,334 @@
+; --- the players: each one's keys (the human's from the keyboard, the others' from the
+; computer, src/cpu.s), the jump, the move; steals; the restart after a basket ---------------
+
+Players:
+        ldx     #0
+@p:     stx     cur
+        cpx     human
+        beq     :+
+        jsr     CpuKeys
+:       ldx     cur
+        lda     pause               ; after a basket everybody waits
+        beq     :+
+        lda     #0
+        sta     Keys,x
+:       jsr     LoadP
+        jsr     Jump
+        lda     pjump
+        bne     :+
+        jsr     Move
+:       jsr     StoreP
+        ldx     cur
+        inx
+        cpx     np
+        bne     @p
+        rts
+
+; the tables' entries of player cur to the zero page and back
+LoadP:  ldx     cur
+        lda     Px,x
+        sta     px
+        lda     Pxf,x
+        sta     pxf
+        lda     Py,x
+        sta     py
+        lda     Facing,x
+        sta     facing
+        lda     Step,x
+        sta     step
+        lda     Pjump,x
+        sta     pjump
+        lda     Pz,x
+        sta     pz
+        lda     Jball,x
+        sta     jball
+        lda     Keys,x
+        sta     keys
+        lda     Prevk,x
+        sta     prevk
+        rts
+StoreP: ldx     cur
+        lda     px
+        sta     Px,x
+        lda     pxf
+        sta     Pxf,x
+        lda     py
+        sta     Py,x
+        lda     facing
+        sta     Facing,x
+        lda     step
+        sta     Step,x
+        lda     pjump
+        sta     Pjump,x
+        lda     pz
+        sta     Pz,x
+        lda     jball
+        sta     Jball,x
+        lda     keys
+        sta     Prevk,x
+        rts
+
+; --- the jump: SPACE pressed on the floor starts it; with the ball, letting SPACE go (or the
+; landing) shoots
+Jump:   lda     pjump
+        bne     @air
+        lda     keys
+        and     #KSPACE
+        beq     @out
+        lda     prevk
+        and     #KSPACE
+        bne     @out                ; (held from before: not a new press)
+        lda     #1
+        sta     pjump
+        lda     #0
+        sta     jball
+        lda     bstate              ; with the ball?
+        bne     @z
+        lda     holder
+        cmp     cur
+        bne     @z
+        inc     jball
+        jmp     @z
+@air:   inc     pjump
+        lda     jball
+        beq     @land
+        lda     bstate
+        bne     @land
+        lda     holder
+        cmp     cur
+        bne     @land
+        lda     keys                ; SPACE let go, or the landing: the shot
+        and     #KSPACE
+        beq     @shoot
+        lda     pjump
+        cmp     #JUMPLEN
+        bcc     @land
+@shoot: lda     #0
+        sta     jball
+        lda     #$FF
+        sta     holder
+        lda     cur                 ; at the hoop of the shooter's team
+        and     #1
+        sta     hoop
+        jsr     Shoot
+@land:  lda     pjump
+        cmp     #JUMPLEN
+        bcc     @z
+        lda     #0
+        sta     pjump
+@z:     ldx     pjump
+        lda     JumpZ,x
+        sta     pz
+@out:   rts
+JumpZ:  .byte   0, 3, 5, 7, 9, 10, 11, 12, 13, 13, 14, 13, 13, 12, 11, 10, 9, 7, 5, 3, 0
+
+; --- the move: 1 1/3 pairs sideways and 2 lines in depth a frame; the running cycle
+Move:   lda     #0
+        sta     moving
+        lda     keys
+        and     #KUP                ; away from us
+        beq     :+
+        lda     py
+        cmp     #YMIN+YSTEP
+        bcc     :+
+        sbc     #YSTEP
+        sta     py
+        inc     moving
+:       lda     keys
+        and     #KDOWN              ; towards us
+        beq     :+
+        lda     py
+        cmp     #YMAX
+        bcs     :+
+        adc     #YSTEP
+        sta     py
+        inc     moving
+:       lda     keys
+        and     #KLEFT
+        beq     @r
+        lda     #1
+        sta     facing
+        inc     moving
+        clc
+        lda     pxf
+        adc     #HFRAC
+        sta     pxf
+        lda     #0                  ; px - 1 - the fraction's carry
+        rol
+        eor     #$FF
+        clc
+        adc     px
+        bcs     :+
+        lda     #XMIN
+:       sta     px
+@r:     lda     keys
+        and     #KRIGHT
+        beq     @cyc
+        lda     #0
+        sta     facing
+        inc     moving
+        clc
+        lda     pxf
+        adc     #HFRAC
+        sta     pxf
+        lda     px
+        adc     #1
+        cmp     #XMAX+1
+        bcc     :+
+        lda     #XMAX
+:       sta     px
+@cyc:   lda     moving
+        beq     :+
+        inc     step
+        rts
+:       lda     #0                  ; standing: the cycle starts again
+        sta     step
+        rts
+
+; --- steals: a player of the other team touching the one who dribbles, with the ball low,
+; may take it (the computer's chance depends on its level)
+STEALHUM = 12                       ; the human's chance per frame, /256
+Steal:  lda     stealwait
+        beq     :+
+        dec     stealwait
+        rts
+:       lda     bstate
+        bne     @out
+        lda     goal
+        bne     @out
+        ldx     holder
+        lda     Pjump,x
+        bne     @out
+        lda     bz
+        cmp     #5
+        bcs     @out
+        ldy     #0
+@j:     tya
+        eor     holder
+        and     #1
+        beq     @nj                 ; (the same team)
+        lda     Px,y
+        sec
+        sbc     Px,x
+        clc
+        adc     #4
+        cmp     #9
+        bcs     @nj
+        lda     Py,y
+        sec
+        sbc     Py,x
+        clc
+        adc     #4
+        cmp     #9
+        bcs     @nj
+        lda     Pjump,y
+        bne     @nj
+        sty     tmp2
+        jsr     Rnd
+        ldy     tmp2
+        cpy     human
+        bne     :+
+        cmp     #STEALHUM
+        jmp     @try
+:       ldx     level
+        cmp     CpuSteal,x
+@try:   bcs     @nj1
+        lda     #4                  ; a little knock
+        sta     thump
+        lda     #30
+        sta     stealwait
+        tya
+        jmp     SetHolder
+@nj1:   ldx     holder
+@nj:    iny
+        cpy     np
+        bne     @j
+@out:   rts
+
+; --- after a basket: a pause, then the other team restarts with the ball
+PAUSE   = 45
+Referee:
+        lda     goal
+        beq     @out
+        lda     pause
+        bne     @count
+        lda     #PAUSE
+        sta     pause
+        lda     goal                ; the lead (the computer's level follows it)
+        cmp     #1
+        bne     :+
+        lda     lead
+        clc
+        adc     #2
+        sta     lead
+        rts
+:       lda     lead
+        sec
+        sbc     #2
+        sta     lead
+@out:   rts
+@count: dec     pause
+        bne     @out
+        lda     goal                ; hoop 0 (goal 1) went in: the visitors restart
+        and     #1
+        ldx     #0
+        stx     goal
+        ; (falls into Restart)
+
+; A = the team that gets the ball: its player near the centre on its own half, facing its
+; hoop; the other in front of it
+Restart:
+        sta     tmp2
+        jsr     SetLevel
+        ldy     tmp2
+        ldx     #0
+@p:     lda     #0
+        sta     Pxf,x
+        sta     Step,x
+        sta     Pjump,x
+        sta     Pz,x
+        sta     Jball,x
+        sta     Keys,x
+        sta     Prevk,x
+        lda     #128
+        sta     Py,x
+        txa
+        and     #1
+        cmp     tmp2
+        bne     @def
+        lda     RecvX,y
+        sta     Px,x
+        lda     RecvFace,y
+        sta     Facing,x
+        jmp     @n
+@def:   lda     DefX,y
+        sta     Px,x
+        lda     RecvFace,y
+        eor     #1
+        sta     Facing,x
+@n:     inx
+        cpx     np
+        bne     @p
+        lda     #30
+        sta     stealwait
+        lda     tmp2                ; (player 0 or 1: the team's first player)
+        jmp     SetHolder
+RecvX:  .byte   50, 80
+DefX:   .byte   74, 56
+RecvFace: .byte 0, 1
+
+; the computer's level from the lead: 3 when home leads by 6 or more, 1 when the visitors do,
+; else 2 (so the score stays close, as in the classics)
+SetLevel:
+        ldx     #2
+        lda     lead
+        bmi     @neg
+        cmp     #6
+        bcc     @set
+        ldx     #3
+        bne     @set
+@neg:   cmp     #$FB                ; -5 .. -1: 2
+        bcs     @set
+        ldx     #1
+@set:   stx     level
+        rts

@@ -57,7 +57,7 @@ dribbling, a jump shot with an arc, steals, and a computer that keeps the score 
 | 1 | The court and the scoreboard drawn on the TK2000 (the chosen layout and colours) | emulator screenshot vs the mock-up | **done** (`build/shot.png`) |
 | 2 | One player who runs in 8 directions with depth, animated; keyboard | screenshots; frames per second measured | **done** (`build/step2.png`, 28 frames/s) |
 | 3 | The ball: dribble, jump shot with an arc, the rim, basket or miss, rebound; the bounce sound | a Python model of the arc vs the 6502 version, position by position | **done** (`tools/testball.py`: 300 shots x 150 frames, 0 differences; `build/step3-seq.png`, `build/step3-miss.png`, `build/dribble.wav`) |
-| 4 | The second player and the computer (3 levels); steals; possession after a basket | scripted games in the emulator | |
+| 4 | The second player and the computer (3 levels); steals; possession after a basket | scripted games in the emulator | **done** (`build/step4-seq.png`, `build/step4-block.png`; 2 minutes of play with no crash; 30 frames/s) |
 | 5 | Rules: clock, 2 and 3 points, shot clock, end of game; 1 or 2 players | full games in the emulator | |
 | 6 | Sounds, one at a time (bounce, rim, basket, whistle, crowd) | WAVs to choose from | |
 | 7 | Title screen, music, tape `.ct2`, disk `.dsk`, instructions | load and play in the emulator | |
@@ -94,16 +94,21 @@ dribbling, a jump shot with an arc, steals, and a computer that keeps the score 
   - Two hi-res pages, `$2000` and `$A000`. One is shown while the other is drawn, so nothing
     flickers.
   - A clean copy of the court at `$D000` (the RAM under the ROM), used to erase the players.
-- **The players** (`tools/mksprites.py`):
+- **The players** (`tools/mksprites.py`, `src/shift.s`, `src/players.s`):
   - Our own figures, 7 pixel pairs wide and 24 lines tall. Each has a mask, so it covers the white
     lines.
   - Facing right: standing, plus 4 running poses. The left-facing ones are mirrors.
-  - Pre-shifted 7 ways (one for each pixel a pair can start at in a byte), so drawing is just
-    AND/OR. This takes 10 KB; a smaller form comes with the second team (step 4).
+  - The program carries each figure once (mask, white, team colour: 1.7 KB). At the start the
+    6502 makes the 7 shifts of each one (one for each pixel a pair can start at in a byte) for
+    both teams, cyan and red: 24 KB in the free RAM (after the program, `$0800-$1FFF` and
+    `$F000-`), about 2 s. Drawing is then just AND/OR. `tools/testshift.py` checks the 168
+    blocks against the Python version: 0 wrong.
+  - Every player is moved by the same code from a keys byte: yours come from the keyboard, the
+    computer's from `src/cpu.s`. So both follow the same rules.
 - **The frame:** read the keys, move, erase the old figure from the clean court, draw the new one,
   show the page. A fixed wait keeps about 28 frames a second; it will shrink as the work grows.
-- **Moving:** one pair sideways and two lines in depth each frame (the owner found one line too
-  slow, 30/12/2026), so the 8 directions come from combining the arrows.
+- **Moving:** 1 1/3 pairs sideways and two lines in depth each frame (the owner found the first
+  speeds too slow, 30/12/2026), so the 8 directions come from combining the arrows.
 - **The ball** (`src/ball.s`, model `tools/ballmodel.py`, check `tools/testball.py`):
   - Held: dribbled at the front hand (a bounce every 16 frames), or over the head in a jump.
   - SPACE jumps; with the ball, letting SPACE go shoots (or the landing does). The best moment
@@ -115,7 +120,28 @@ dribbling, a jump shot with an arc, steals, and a computer that keeps the score 
     slows down and rolls; the player catches it by touching it.
   - The bounce sound: a short knock of our own (random speaker clicks that thin out), played in
     the frame's wait, so the speed does not change. Owner asked for it on 30/12/2026.
-- **Note:** the tape now takes about 80 s to load. The program will be compressed in step 7.
+- **The computer** (`src/cpu.s`):
+  - With the ball: dribbles to a spot chosen at random in front of its hoop, going around you in
+    depth, jumps and lets go near the top of the jump; after about 5 s it shoots anyway.
+  - Defending: stays between you and its hoop, close enough to steal; may jump at your shot (a
+    block: a jumping player of the other team catches a shot that passes its hands).
+  - A free ball: it runs to it; a shot on its way: it waits under the hoop for the rebound.
+  - **Level 1-3:** how often it hesitates, how well it times the release, how often it steals
+    and blocks.
+- **Steals:** touching the player who dribbles, with the ball low, may take it (a chance per
+  frame); then 1 s with no steal.
+- **After a basket:** a pause of 1.5 s, then the other team restarts with the ball near the
+  centre, on its own half; the defender in front of it.
+- **The tape** loads in about 50 s now (it was 105 s): the figures are made by the 6502.
+
+### Decisions taken by the assistant in step 4 (to confirm)
+
+- **The computer's level is automatic:** 2 when the score is close, 3 when you lead by 6 points or
+  more, 1 when it leads by 6 or more. This keeps games close, as the studied cartridge does
+  (its computer speeds up after each basket). The menu you chose has no level choice; it can
+  get one if you want.
+- **You attack the right hoop**; the computer attacks the left one.
+- **After a basket the players are put back** near the centre (no inbound pass from the line).
 
 ## 5. Choices that were offered (for the record)
 
@@ -144,6 +170,7 @@ apply the TK2000's real colour rules):
 | `tools/vcs.py` | Atari 2600 simulator (py65), for the study |
 | `tools/dis2600.py`, `tools/coverage.py` | the disassembly of the studied cartridge |
 | `tools/shots.py` | screenshots of the studied cartridge |
+| `tools/testshift.py` | the 6502's figure shifts checked against Python (py65) |
 | `tools/ballmodel.py`, `tools/testball.py` | the ball in Python, and the 6502 version checked against it (py65) |
 | `tools/mksprites.py` | the player figures, pre-shifted, and `build/sprites.png` |
 | `tools/tkimg.py`, `tools/mockup.py` | TK2000 mock-ups with the real colour rules |
