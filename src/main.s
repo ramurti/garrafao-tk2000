@@ -489,8 +489,7 @@ GameOver:
         jsr     @blit
         lda     #$80
         jsr     @blit
-        ldx     #0                  ; 1/3 s before SPACE counts
-        jsr     Delay
+        jsr     Buzz                ; the buzzer (also the pause before SPACE counts)
 @rel:   jsr     ReadKeys
         and     #KSPACE
         bne     @rel
@@ -605,6 +604,53 @@ Blow:   lda     #0
         bne     :-
         dec     cn
         bne     @p
+        iny
+        iny
+        bne     @seg
+@end:   rts
+
+; the end buzzer, all at once: segments of a pulse on W, off R loops of 20 cycles, N periods
+; (bit 7 of N set: silent), ended by a 0. A period is 20(W+R)+32 cycles.
+Buzz:   ldy     #0
+@seg:   lda     Buzzer,y
+        beq     @end
+        sta     cw
+        lda     Buzzer+1,y
+        sta     cr
+        lda     Buzzer+2,y
+        sta     cn
+        and     #$80
+        sta     binv                ; (silent)
+        lda     cn
+        and     #$7F
+        sta     cn
+@p:     lda     binv
+        bne     :+
+        bit     SPKR
+:       ldx     cw
+:       bit     $00
+        bit     $00
+        bit     $00
+        nop
+        nop
+        nop
+        dex
+        bne     :-
+        lda     binv
+        bne     :+
+        bit     SPKR
+:       ldx     cr
+:       bit     $00
+        bit     $00
+        bit     $00
+        nop
+        nop
+        nop
+        dex
+        bne     :-
+        dec     cn
+        bne     @p
+        iny
         iny
         iny
         bne     @seg

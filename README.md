@@ -60,7 +60,7 @@ dribbling, a jump shot with an arc, steals, and a computer that keeps the score 
 | 4 | The second player and the computer (3 levels); steals; possession after a basket | scripted games in the emulator | **done** (`build/step4-seq.png`, `build/step4-block.png`; 2 minutes of play with no crash; 30 frames/s) |
 | 5a | The menu (1 or 2 against 2, 2 or 4 minutes), the game clock, the 3-point line, the shot clock, the end of the game | full games in the emulator | **done** (`build/step5a.png`; a 2-minute game to the end and back to the menu; 3 points checked; `tools/testball.py` with 2 and 3 points: 0 differences) |
 | 5b | 2 against 2: the pass (a short SPACE), you control the player with the ball or the one nearest to it; the computer's teammates | full games in the emulator | **done** (`build/step5b.png`; 2- and 4-minute games to the end; passes both ways; 30 frames/s in both modes) |
-| 6 | Sounds, one at a time (bounce, rim, basket, whistle, crowd) | WAVs to choose from | in progress: bounce done (step 3); rim done (the metallic clang, owner's choice 30/12); basket done (the long swish, owner's choice 30/12); whistle (shot clock): 3 variants in `build/whistle0.wav`, `whistle1.wav`, `whistle2.wav`, `whistle-jogo.wav` (owner to choose; the game uses 0) |
+| 6 | Sounds, one at a time (bounce, rim, basket, whistle, crowd) | WAVs to choose from | in progress: bounce done (step 3); rim done (the metallic clang, owner's choice 30/12); basket done (the long swish, owner's choice 30/12); whistle done (the referee's trill, owner's choice 30/12); end buzzer: 3 variants in `build/buzzer0.wav`, `buzzer1.wav`, `buzzer2.wav` (owner to choose; the game uses 0) |
 | 7 | Title screen, music, tape `.ct2`, disk `.dsk`, instructions | load and play in the emulator | |
 
 ## 3. The owner's decisions (29/12/2026)
@@ -133,7 +133,7 @@ dribbling, a jump shot with an arc, steals, and a computer that keeps the score 
   frame); then 1 s with no steal.
 - **After a basket:** a pause of 1.5 s, then the other team restarts with the ball near the
   centre, on its own half; the defender in front of it.
-- **The tape** loads in about 73 s (steps 5a and 5b added the menu, the texts and 2 against 2; it
+- **The tape** loads in about 75 s (steps 5a and 5b added the menu, the texts and 2 against 2; it
   was 50 s). Step 7
   will pack the program to shorten it.
 - **The menu** (`tools/mktext.py`, our own letters in `tools/font.py`): up/down choose the row,
@@ -184,7 +184,12 @@ dribbling, a jump shot with an arc, steals, and a computer that keeps the score 
     list of segments, while the game waits (play stops at a whistle anyway); it comes after
     the frame that shows 00. Variant 0 a referee's trill (3.0 and 2.6 kHz alternating every
     12 ms, 400 ms); 1 two short trilled blasts (150 ms each, 80 ms apart); 2 one steady blast
-    (2.8 kHz, 350 ms). `make CAFLAGS="-D WHV=1"` builds another one.
+    (2.8 kHz, 350 ms). The owner chose the trill (variant 0) on 30/12/2026.
+  - The end buzzer: played at once by `Buzz` when the result appears (it is also the pause
+    before SPACE counts): a pulse with long loops (20 cycles), so it can go low. Variant 0 a
+    long low buzz (220 Hz, narrow pulse, 1.2 s); 1 a two-tone horn (247 and 330 Hz
+    alternating every 25 ms, 1 s); 2 three short beeps and a long one (440 Hz, then 880 Hz,
+    1.3 s). `make CAFLAGS="-D BZV=1"` builds another one.
 - **Instructions for the player:** `INSTRUCOES.txt` (in Portuguese).
 - **The computer's level** follows the score (no separate variable now: it is computed from
   the two scores at each restart).
