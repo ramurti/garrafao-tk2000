@@ -1,0 +1,93 @@
+# Garrafão: an original basketball game for the TK2000
+
+**Garrafão** is a new basketball game for the TK2000 II Color. It has its own name, players,
+court, art, sounds and code.
+
+To learn how this kind of game works on a small machine, Atari's *Basketball* (1978) was studied.
+That cartridge (`reference/basketball.a26`) is used only for the study. Nothing from it is copied
+into the game: no graphics, no code, no sound. This is a personal project, not for distribution.
+
+## 1. What the study found (`build/basketball.asm`)
+
+**How it was studied:**
+
+- The 2K cartridge was disassembled with `tools/dis2600.py`. The result reassembles with dasm to
+  the same 2048 bytes (checked with `cmp`).
+- It was run in `tools/vcs.py`. Screenshots are in `build/orig-sheet.png`.
+
+**How the game works** (read in the code; the screenshots confirm only part of it):
+
+- **Two players, one on one.** The second player is the computer or a second joystick; SELECT
+  chooses which.
+- **Positions.** Each player has a horizontal position and a depth (`$D6`/`$D7` and `$CD`/`$CE`).
+  The depth is kept between `$5A` and `$B4`. Speed comes from a direction table, and moves happen
+  on 3 frames out of 4.
+- **The ball.** It has a position, a depth and a height (`$B4`, `$D0`, `$AF`):
+  - Dribbling makes the height go up and down.
+  - A shot is an arc taken from a height table (`$F797`) with horizontal and depth steps.
+  - The ball is clamped to the court's edges.
+- **A basket counts** when the ball comes down with its depth between `$78` and `$96` and its
+  height between `$36` and `$46`. It is worth 2 points, added in BCD (decimal) to `$89`/`$8A`.
+  The ball then goes to the other player at the centre.
+- **Steals.** A player who touches the one with the ball while the ball is low takes it. After a
+  steal there is a short pause (`$C4`).
+- **The computer.** It moves toward the ball or the opponent at moments chosen by masks of the
+  frame counter. Its speed mask (`$EF`) changes after each basket, so the score evens out.
+- **The clock.** 4:00 in BCD (`$87`/`$88`), one second every 64 frames.
+- **Sound.** Two short effects: the bounce and the basket.
+
+**What is worth keeping** (common to any basketball game): one on one with a depth axis,
+dribbling, a jump shot with an arc, steals, and a computer that keeps the score close.
+
+**What Garrafão adds:**
+
+- 3-point shots.
+- Misses that hit the rim and bounce, and rebounds.
+- Bigger players with animation (running, dribbling, jumping).
+- Three computer levels.
+- Two players on one keyboard.
+- A shot clock.
+- A title screen and music.
+
+## 2. The plan (one step at a time; each one tested in the emulator and shown before the next)
+
+| Step | What it delivers | How it is tested |
+|---|---|---|
+| 0 | Study of the original, mock-ups of the court | `cmp` identical; `build/layouts.png` |
+| 1 | The court and the scoreboard drawn on the TK2000 (the chosen layout and colours) | emulator screenshot vs the mock-up |
+| 2 | One player who runs in 8 directions with depth, animated; keyboard | screenshots; frames per second measured |
+| 3 | The ball: dribble, jump shot with an arc, the rim, basket or miss, rebound | a Python model of the arc vs the 6502 version, position by position |
+| 4 | The second player and the computer (3 levels); steals; possession after a basket | scripted games in the emulator |
+| 5 | Rules: clock, 2 and 3 points, shot clock, end of game; 1 or 2 players | full games in the emulator |
+| 6 | Sounds, one at a time (bounce, rim, basket, whistle, crowd) | WAVs to choose from |
+| 7 | Title screen, music, tape `.ct2`, disk `.dsk`, instructions | load and play in the emulator |
+
+## 3. Choices for the owner (shown as options)
+
+**Layout and colours** (`build/layouts.png`; tools: `tools/mockup.py`, `tools/tkimg.py`, which
+apply the TK2000's real colour rules):
+
+| Option | What it is | Cost / risk |
+|---|---|---|
+| **A** | The whole court from the side; a night street court (black floor, white lines); teams cyan and red | No colour clash (the floor is black). Small players, as in the genre's classics. |
+| **B** (recommended) | Half court seen from behind the 3-point line; the hoop at the top centre; green floor; teams blue and black | Cheapest to draw: the background never moves, only the players are redrawn. The perspective gives depth. Fits the name, a one-on-one at one basket. |
+| **C** | The court from the side with players twice as big; the picture follows the ball (two screens wide); blue floor; teams white and black | The most detail, but scrolling costs fps on the TK2000. |
+
+**Also to choose:**
+
+- **Players per team:** 1 against 1, or 2 against 2.
+- **Game length:** 2, 4 or 8 minutes.
+- **Keys:**
+  - Proposed for player 1: arrows, SPACE = shoot.
+  - Proposed for player 2: W A S D, TAB = shoot (to be checked on the TK2000 keyboard).
+- **Every sound, and the title screen.**
+
+## Tools
+
+| File | What |
+|---|---|
+| `tools/vcs.py` | Atari 2600 simulator (py65), for the study |
+| `tools/dis2600.py`, `tools/coverage.py` | the disassembly of the studied cartridge |
+| `tools/shots.py` | screenshots of the studied cartridge |
+| `tools/tkimg.py`, `tools/mockup.py` | TK2000 mock-ups with the real colour rules |
+| `tools/harness/`, `tools/mkct2.py`, `tools/mkdsk.py`... | the headless emulator and the tape/disk tools (from the tk2000-port skill) |
