@@ -27,13 +27,7 @@ Effects:
     1: a two-tone horn, 247 and 330 Hz alternating every 25 ms (rough), 1 s
     2: three short beeps and a long one (440 Hz x 3, then 880 Hz), 1.3 s
   (the owner chose 0)
-  crowd (after your baskets): noise played in the wait's chunks by Crowd, after the effects and
-  the bounce. CrowdEnv = the loudness (0-255, the share of slots that click) by frames left;
-  CRD = the slot's delay loops (a longer slot: a lower, rougher noise), CRN slots a chunk.
-  Variants (ca65 -D CRV=n, default 0):
-    0: a roar, swelling in 0.2 s, holding, dying away, 1.5 s
-    1: a cheer with claps, a lighter hiss with a clap every 5 frames, 2 s
-    2: a short "ooh", lower, rising and falling, 0.8 s
+  (no crowd: the owner tried 3 and preferred none, 30/12/2026)
 """
 import sys
 
@@ -121,24 +115,6 @@ BUZZER = [buzz([(220, 1200, 0.15)]),
           buzz([(440, 150, 0.5), (0, 100, 0.5)] * 3 + [(880, 700, 0.5)])]
 
 
-def crowd(env, crd):
-    """env: loudness frame by frame (first frame first) -> (CrowdEnv by frames left, CRD, CRN)"""
-    slot = 31 + 5 * crd
-    return [0] + [max(0, min(255, round(e))) for e in env[::-1]], crd, max(1, round(CHUNK / slot))
-
-
-def roar(n, rise, peak, hold):
-    return [peak * (k + 1) / rise if k < rise else
-            peak if k < rise + hold else
-            peak * (n - k) / (n - rise - hold) for k in range(n)]
-
-
-CROWD = [crowd(roar(45, 6, 120, 15), 8),
-         crowd([min(255, 45 + (110 if k % 5 == 0 else 0)) * (1 if k < 45 else (60 - k) / 15)
-                for k in range(60)], 4),
-         crowd(roar(24, 10, 100, 2), 14)]
-
-
 def emit(name, chunks):
     rev = chunks[::-1]
     return [f'{name}LEN = {len(chunks)}',
@@ -164,12 +140,6 @@ def main():
     for v, sg in enumerate(BUZZER):
         out.append(f'.if BZV = {v}')
         out.append('Buzzer: .byte ' + ','.join(f'{a},{b},{c}' for a, b, c in sg) + ',0')
-        out.append('.endif')
-    out += ['.ifndef CRV', 'CRV = 0', '.endif']
-    for v, (env, crd, crn) in enumerate(CROWD):
-        out.append(f'.if CRV = {v}')
-        out += [f'CROWDLEN = {len(env) - 1}', f'CRD = {crd}', f'CRN = {crn}',
-                'CrowdEnv: .byte ' + ','.join(map(str, env))]
         out.append('.endif')
     open(sys.argv[1], 'w').write('\n'.join(out) + '\n')
     print(sys.argv[1])
