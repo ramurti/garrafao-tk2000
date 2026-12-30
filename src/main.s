@@ -123,13 +123,30 @@ Start:  sei
         ldx     #$FF
         txs
         sta     RAMHI
+        lda     #0
+        sta     human
+        sta     PAGE1               ; the title, while the figures are shifted: its packed
+        lda     #<TitleLz           ; picture lies where the shifts go, so it is shown once
+        sta     lzsrc
+        lda     #>TitleLz
+        sta     lzsrc+1
+        lda     #$00
+        sta     lzdst
+        lda     #$20
+        sta     lzdst+1
+        jsr     Unlz
         jsr     MakeSprites
         sta     VCOLOR
         lda     #0
         sta     msel
         sta     msel+1
         sta     mrow
-        sta     human
+:       jsr     ReadKeys            ; SPACE (pressed after the title showed) goes on
+        and     #KSPACE
+        bne     :-
+:       jsr     ReadKeys
+        and     #KSPACE
+        beq     :-
         ; (falls into Menu)
 
 ; --- the menu: up/down choose the row, left/right the option, SPACE plays ---------------------
@@ -1350,6 +1367,7 @@ Court:  .incbin "build/court.lz"
         .include "build/sounds.inc"
         .include "build/sprites.inc"
 SprFree:                            ; (the figures' shifts start here: src/shift.s)
+        .include "build/title.inc"          ; (overwritten by them once shown)
 
         .bss
 scoreH: .res 1

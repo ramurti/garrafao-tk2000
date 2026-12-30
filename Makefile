@@ -18,11 +18,15 @@ build/text.inc: tools/mktext.py tools/font.py tools/tkimg.py tools/lz.py
 	mkdir -p build
 	$(PY) tools/mktext.py $@ build/menu.png
 
+build/title.inc: tools/mktitle.py tools/mktext.py tools/mksprites.py tools/font.py tools/tkimg.py tools/lz.py
+	mkdir -p build
+	$(PY) tools/mktitle.py $@ build/title.png
+
 build/sounds.inc: tools/mksounds.py
 	mkdir -p build
 	$(PY) tools/mksounds.py $@
 
-build/garrafao.bin: src/*.s cfg/garrafao.cfg build/court.lz build/three.inc build/sprites.inc build/text.inc build/sounds.inc
+build/garrafao.bin: src/*.s cfg/garrafao.cfg build/court.lz build/three.inc build/sprites.inc build/text.inc build/sounds.inc build/title.inc
 	ca65 -g -I src -I . $(CAFLAGS) -o build/main.o -l build/main.lst src/main.s
 	ld65 -C cfg/garrafao.cfg -m build/garrafao.map -Ln build/garrafao.lbl -o $@ build/main.o
 
