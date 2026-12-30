@@ -46,7 +46,22 @@ SetHolder:
         sta     vdh
         sta     vzl
         sta     vzh
-        lda     holder
+        lda     holder              ; the shot clock starts again for a new team, or after
+        and     #1                  ; the ball touched the rim (not after a pass)
+        tax
+        cpx     shotteam
+        bne     @new
+        lda     rimtouch
+        beq     @keep
+@new:   stx     shotteam
+        lda     #SHOTSEC
+        sta     shotc
+        lda     #0
+        sta     rimtouch
+        lda     dirty
+        ora     #4
+        sta     dirty
+@keep:  lda     holder
         and     #1
         beq     :+
         jmp     CpuNewSpot          ; (the computer's team: where it will shoot from)
@@ -592,6 +607,7 @@ AtRim:  lda     #BFREE
         jsr     Abs
         cmp     #6
         bcs     @out
+        inc     rimtouch            ; (the shot clock)
         cpx     #2
         bcs     @rim
         cmp     #3
@@ -611,7 +627,7 @@ AtRim:  lda     #BFREE
         clc
         ldx     hoop                ; (scoreH, scoreV)
         lda     scoreH,x
-        adc     #2
+        adc     shotpts             ; 2 or 3
         sta     scoreH,x
         cld
         lda     #1

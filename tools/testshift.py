@@ -36,7 +36,7 @@ for team in range(2):
             if bytes(mem[a:a + 144]) != want:
                 bad += 1
             used.add(a >> 8)
-            assert not (0x2000 <= a < 0x4000 or 0xA000 <= a < 0xF000 or a + 144 > 0xFFF0), hex(a)
+            assert not (0x2000 <= a < 0x4000 or 0xA000 <= a < 0xC100 or 0xD000 <= a < 0xF000 or (0xC100 <= a < 0xD000 and a + 144 > 0xD000) or a + 144 > 0xFFF0), hex(a)
 print(f'168 blocks, {bad} wrong; {n} instructions (~{n * 3.5 / 1e6:.1f} s); pages used: '
       f'{min(used):02X}xx..{max(used):02X}xx')
 sys.exit(1 if bad else 0)

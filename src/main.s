@@ -5,9 +5,12 @@
 ;         the bounce sound.
 ; Step 4: the computer's player (src/cpu.s), steals and blocks, the ball to the other team
 ;         after a basket (src/players.s).
+; Step 5a: the menu (tools/mktext.py), the game clock, the shot clock (over the board of the
+;         hoop being attacked), 3-point shots (the line from tools/mkcourt.py), the end of the
+;         game.
 ;
 ; Memory: code and data from $4000; the figures' shifts after them up to $9FFF, then in
-; $0800-$1FFF and $F000- (src/shift.s); the two hi-res pages $2000 and $A000 (one is shown
+; $0800-$1FFF, $C100-$CFFF and $F000- (src/shift.s); the two hi-res pages $2000 and $A000 (one is shown
 ; while the other is drawn, so nothing flickers); a clean copy of the court at $D000 (RAM under
 ; the ROM, RAMHI), used to erase; variables in $0200-$07FF.
 
@@ -37,6 +40,9 @@ KDOWN   = $02
 KLEFT   = $04
 KRIGHT  = $08
 KSPACE  = $10
+FPS     = 30            ; frames a second (the clocks)
+SHOTSEC = $15           ; the shot clock, seconds (BCD)
+SHOTROW = 23            ; its digits' top line, over the board
 
         .zeropage
 lzsrc:  .res 2
@@ -77,6 +83,7 @@ thump:  .res 1              ; a bounce sound to play in this frame's wait
 dirty:  .res 1              ; the score changed: redraw it
 np:     .res 1              ; the number of players
 human:  .res 1              ; the player the keys move
+dtop:   .res 1              ; Digit: the top line
 ; src/shift.s
 region: .res 1
 blk:    .res 1
@@ -105,7 +112,162 @@ Start:  sei
         sta     RAMHI
         jsr     MakeSprites
         sta     VCOLOR
+        lda     #0
+        sta     msel
+        sta     msel+1
+        sta     mrow
+        sta     human
+        ; (falls into Menu)
+
+; --- the menu: up/down choose the row, left/right the option, SPACE plays ---------------------
+Menu:   ldx     #$FF                ; (also from the end of a game)
+        txs
         sta     PAGE1
+        lda     #<MenuLz
+        sta     lzsrc
+        lda     #>MenuLz
+        sta     lzsrc+1
+        lda     #$00
+        sta     lzdst
+        lda     #$20
+        sta     lzdst+1
+        jsr     Unlz
+        jsr     MenuMarks
+        jsr     ReadKeys
+        sta     prevk
+@loop:  ldx     #8                  ; (about 10 ms)
+        jsr     Delay
+        jsr     ReadKeys
+        tay
+        lda     prevk               ; the new presses
+        eor     #$FF
+        sty     prevk
+        and     prevk
+        beq     @loop
+        sta     keys
+        and     #KSPACE
+        beq     @nosp
+        jmp     NewGame
+@nosp:  lda     keys
+        and     #KUP|KDOWN
+        beq     :+
+        lda     mrow
+        eor     #1
+        sta     mrow
+:       ldx     mrow
+        lda     keys
+        and     #KLEFT
+        beq     :+
+        lda     #0
+        sta     msel,x
+:       lda     keys
+        and     #KRIGHT
+        beq     :+
+        lda     #1
+        sta     msel,x
+:       jsr     MenuMarks
+        jmp     @loop
+
+; the marks on page 1: a red block before the active row, a cyan bar under each chosen option
+MenuMarks:
+        ldx     #0
+@r:     stx     i
+        lda     MenuRowY,x
+        sta     row
+        lda     #7
+        sta     lines
+        lda     #0
+        sta     col
+        lda     #1
+        sta     ow
+        lda     #0
+        cpx     mrow
+        bne     :+
+        lda     #$AA                ; red
+:       sta     tmp
+        sta     tmp2
+        jsr     Fill
+        ldx     i
+        lda     MenuRowY,x
+        clc
+        adc     #10
+        sta     row
+        lda     #0                  ; option 0
+        jsr     @bar
+        lda     #1
+        jsr     @bar
+        ldx     i
+        inx
+        cpx     #2
+        bne     @r
+        rts
+@bar:   sta     tmp2                ; option A: chosen in row i?
+        tay
+        lda     MenuOptCol,y
+        sta     col
+        ldx     i
+        lda     msel,x
+        cmp     tmp2
+        bne     @no
+        lda     #$D5                ; cyan (even columns)
+        ldy     #$AA
+        bne     @f
+@no:    lda     #0
+        tay
+@f:     sta     tmp
+        sty     tmp2
+        lda     #12
+        sta     ow
+        lda     #2
+        sta     lines
+        lda     row
+        pha
+        jsr     Fill
+        pla
+        sta     row
+        rts
+MenuRowY:   .byte   MENUROW0, MENUROW1
+MenuOptCol: .byte   MENUOPT0, MENUOPT1
+
+; fill ow bytes x lines lines at (col, row) of page 1: tmp in the even columns, tmp2 in the odd
+Fill:   ldx     row
+@l:     lda     RowLo,x
+        sta     scr
+        lda     RowHi,x
+        sta     scr+1
+        ldy     col
+@c:     tya
+        lsr
+        lda     tmp
+        bcc     :+
+        lda     tmp2
+:       sta     (scr),y
+        iny
+        tya
+        sec
+        sbc     col
+        cmp     ow
+        bne     @c
+        inx
+        dec     lines
+        bne     @l
+        rts
+
+; X chunks of about 1.3 ms
+Delay:  ldy     #0
+:       dey
+        bne     :-
+        dex
+        bne     Delay
+        rts
+
+; --- a new game with the menu's choices ------------------------------------------------------
+NewGame:
+        lda     #$02                ; 2 or 4 minutes
+        ldx     msel+1
+        beq     :+
+        lda     #$04
+:       sta     clockM
         lda     #<Court
         sta     lzsrc
         lda     #>Court
@@ -119,9 +281,6 @@ Start:  sei
         lda     #0
         sta     scoreH
         sta     scoreV
-        lda     #$02
-        sta     clockM
-        lda     #$00
         sta     clockS
         sta     dpage
         jsr     DrawScore
@@ -154,7 +313,11 @@ Start:  sei
         sta     thump
         sta     dirty
         sta     human
-        lda     #2
+        sta     tick
+        sta     rimtouch
+        lda     #$FF
+        sta     shotteam
+        lda     #2                  ; (2 against 2: step 5b)
         sta     np
         ldx     #2*NPMAX-1
 @old:   lda     #20                 ; anything inside the screen: erasing it is harmless
@@ -195,11 +358,148 @@ Frame:  jsr     ReadKeys
         inc     frames
         bne     :+
         inc     frames+1
-:       lda     dirty
+:       jsr     Clocks
+        lda     dirty
         beq     :+
         jsr     ScoreAll
-:       jsr     Wait
+:       jsr     EndCheck
+        jsr     Wait
         jmp     Frame
+
+; --- the clocks: a second every FPS frames ----------------------------------------------------
+Clocks: inc     tick
+        lda     tick
+        cmp     #FPS
+        bcc     @out
+        lda     #0
+        sta     tick
+        lda     clockM              ; the game clock stops at 0:00
+        ora     clockS
+        beq     @shot
+        sed
+        sec
+        lda     clockS
+        sbc     #1
+        bcs     :+
+        lda     clockM              ; (carry clear: minus 1)
+        sbc     #0
+        sta     clockM
+        lda     #$59
+:       sta     clockS
+        cld
+        lda     dirty
+        ora     #2
+        sta     dirty
+@shot:  ; the shot clock runs while a player holds the ball on the floor
+        lda     bstate
+        bne     @out
+        lda     goal
+        bne     @out
+        ldx     holder
+        lda     Pjump,x
+        bne     @out
+        lda     shotc
+        beq     @out
+        sed
+        sec
+        sbc     #1
+        cld
+        sta     shotc
+        lda     dirty
+        ora     #4
+        sta     dirty
+        lda     shotc
+        bne     @out
+        lda     shotteam            ; time is up: the ball to the other team, as after a
+        clc                         ; basket (src/players.s Referee), with no points
+        adc     #1
+        sta     goal
+@out:   rts
+
+; --- the end: 0:00 and no ball that can still go in --------------------------------------------
+EndCheck:
+        lda     clockM
+        ora     clockS
+        bne     @out
+        lda     bstate
+        cmp     #BFLY
+        beq     @out                ; a shot on its way counts
+        cmp     #BFREE
+        bne     @held
+        lda     scored
+        bne     @held
+        lda     bz
+        bmi     @held
+        cmp     #RIMZ-8             ; off the rim or the board, it may still fall in
+        bcs     @out
+@held:  lda     goal                ; a basket at the buzzer: show it a moment
+        beq     GameOver
+        lda     pause
+        cmp     #PAUSE-30
+        bcc     GameOver
+@out:   rts
+
+; the result over the court on both pages; SPACE goes back to the menu
+GameOver:
+        ldx     #2                  ; a draw
+        lda     scoreH
+        cmp     scoreV
+        beq     :+
+        ldx     #0                  ; you won
+        bcs     :+
+        inx                         ; the computer won
+:       lda     BanLo,x
+        sta     lzsrc
+        lda     BanHi,x
+        sta     lzsrc+1
+        lda     #<Banner
+        sta     lzdst
+        lda     #>Banner
+        sta     lzdst+1
+        jsr     Unlz
+        lda     #0
+        jsr     @blit
+        lda     #$80
+        jsr     @blit
+        ldx     #0                  ; 1/3 s before SPACE counts
+        jsr     Delay
+@rel:   jsr     ReadKeys
+        and     #KSPACE
+        bne     @rel
+@prs:   jsr     ReadKeys
+        and     #KSPACE
+        beq     @prs
+        jmp     Menu
+@blit:  sta     pagehi
+        lda     #<Banner
+        sta     ptr
+        lda     #>Banner
+        sta     ptr+1
+        ldx     #BANROW
+@l:     lda     RowLo,x
+        clc
+        adc     #BANCOL
+        sta     scr
+        lda     RowHi,x
+        adc     pagehi
+        sta     scr+1
+        ldy     #BANW-1
+:       lda     (ptr),y
+        sta     (scr),y
+        dey
+        bpl     :-
+        lda     ptr
+        clc
+        adc     #BANW
+        sta     ptr
+        bcc     :+
+        inc     ptr+1
+:       inx
+        cpx     #BANROW+BANH
+        bne     @l
+        rts
+BanLo:  .byte   <Ban0Lz, <Ban1Lz, <Ban2Lz
+BanHi:  .byte   >Ban0Lz, >Ban1Lz, >Ban2Lz
 
 ; the speed: a fixed wait after the work. The bounce sound is played inside it: the same time,
 ; spent clicking the speaker.
@@ -240,18 +540,33 @@ Thump:  ldy     #8
         bne     @s
         rts
 
-; the scoreboard on both pages and the clean court
+; the parts of the scoreboard that changed (dirty: 1 the scores, 2 the clock, 4 the shot
+; clock), on both pages and the clean court
 ScoreAll:
+        lda     dirty
+        sta     dbits
         lda     #0
         sta     dirty
         sta     dpage
-        jsr     DrawScore
+        jsr     @parts
         lda     #$80
         sta     dpage
-        jsr     DrawScore
+        jsr     @parts
         lda     #CLEAN-$20
         sta     dpage
-        jmp     DrawScore
+@parts: lda     dbits
+        lsr
+        bcc     :+
+        jsr     DrawScores
+:       lda     dbits
+        and     #2
+        beq     :+
+        jsr     DrawClock
+:       lda     dbits
+        and     #4
+        beq     :+
+        jmp     DrawShot
+:       rts
 
 ; a random byte: a 16-bit Galois LFSR (taps $B400), mixed with the frame counter (an 8-bit one
 ; read at fixed moments of a fixed frame repeated the same values: the computer never stole)
@@ -547,18 +862,12 @@ DrawObj:
 ; --- the scoreboard: line 2, home score at column 2, the clock at 16, visitors at 33; a
 ; coloured bar under each score (cyan home, red visitors)
 DrawScore:
+        jsr     DrawClock
+DrawScores:
+        lda     #2
+        sta     dtop
         lda     scoreH
         ldx     #2
-        jsr     Bcd2
-        lda     clockM
-        and     #$0F
-        ldx     #16
-        jsr     Digit
-        lda     #10                 ; ':'
-        ldx     #17
-        jsr     Digit
-        lda     clockS
-        ldx     #18
         jsr     Bcd2
         lda     scoreV
         ldx     #34
@@ -571,6 +880,46 @@ DrawScore:
         lda     #$AA                ; red: pairs 01, palette 1 (even column)
         ldy     #$D5
         jmp     Bar
+
+DrawClock:
+        lda     #2
+        sta     dtop
+        lda     clockM
+        and     #$0F
+        ldx     #16
+        jsr     Digit
+        lda     #10                 ; ':'
+        ldx     #17
+        jsr     Digit
+        lda     clockS
+        ldx     #18
+        jmp     Bcd2
+
+; the shot clock over the board of the hoop being attacked (home: the right one); the other
+; one blank
+DrawShot:
+        lda     #SHOTROW
+        sta     dtop
+        lda     #11
+        ldx     #3
+        jsr     Digit
+        inx
+        lda     #11
+        jsr     Digit
+        lda     #11
+        ldx     #35
+        jsr     Digit
+        inx
+        lda     #11
+        jsr     Digit
+        ldx     #35
+        lda     shotteam
+        beq     :+
+        bmi     @out
+        ldx     #3
+:       lda     shotc
+        jmp     Bcd2
+@out:   rts
 
 Bar:    sta     tmp                 ; columns x, x+1 on lines 10 and 11
         sty     col
@@ -621,7 +970,7 @@ Digit:  sta     tmp
         sta     row
 @l:     lda     row
         clc
-        adc     #2
+        adc     dtop
         tay
         lda     RowLo,y
         sta     ptr
@@ -722,6 +1071,7 @@ Font:   ; 3 cells of 2 pixels (pixel pairs), 7 lines: bits 2i, 2i+1 = cell i
         .byte $3F,$33,$33,$3F,$33,$33,$3F   ; 8
         .byte $3F,$33,$33,$3F,$30,$30,$3F   ; 9
         .byte $00,$0C,$0C,$00,$0C,$0C,$00   ; :
+        .byte $00,$00,$00,$00,$00,$00,$00   ; (blank)
 RowLo:
         .repeat 192, I
         .byte <($2000 + ((I & 7) << 10) + ((I & $38) << 4) + (I >> 6) * 40)
@@ -740,6 +1090,8 @@ ShiftOf:
         .byte (2 * I) .mod 7
         .endrepeat
 Court:  .incbin "build/court.lz"
+        .include "build/three.inc"
+        .include "build/text.inc"
         .include "build/sprites.inc"
 SprFree:                            ; (the figures' shifts start here: src/shift.s)
 
@@ -759,4 +1111,13 @@ Done:   .res NPMAX + 1
 nobj:   .res 1
 i:      .res 1
 tmp2:   .res 1
+msel:   .res 2                      ; the menu's choices: the teams (0: 1 against 1), the time
+mrow:   .res 1                      ; (0: 2 minutes); the active row
+tick:   .res 1                      ; frames of this second
+shotc:  .res 1                      ; the shot clock (BCD)
+shotteam: .res 1                    ; the team it runs for ($FF: none yet)
+rimtouch: .res 1                    ; the ball touched the rim: the shot clock starts again
+dbits:  .res 1
+binv:   .res 1
+Banner: .res BANW * BANH
         .include "playersbss.s"

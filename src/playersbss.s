@@ -10,4 +10,3 @@ Jball:  .res NPMAX
 Keys:   .res NPMAX
 Prevk:  .res NPMAX
 pause:  .res 1                      ; frames left of the pause after a basket
-lead:   .res 1                      ; home points - visitors points (signed): the computer's level

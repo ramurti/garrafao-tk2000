@@ -27,3 +27,4 @@ hoop:   .res 1              ; the hoop of the shot (0 right, 1 left) = the shoot
 holder: .res 1              ; the player with the ball (BHELD)
 goal:   .res 1              ; a basket: 1 + its hoop (src/players.s: Referee)
 stealwait: .res 1           ; frames before the ball can be stolen again
+shotpts: .res 1             ; the shot's points: 2 or 3 (src/players.s ShotPts)

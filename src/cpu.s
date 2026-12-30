@@ -15,7 +15,6 @@ CPUWAIT = 150                       ; frames of attack before it shoots anyway
 
 CpuInit:
         lda     #0
-        sta     lead
         sta     pause
         lda     #2
         sta     level

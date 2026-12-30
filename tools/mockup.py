@@ -22,7 +22,23 @@ def scoreboard(p, a, b, clock, col_a, col_b):
     text(p, 120, 3, b, col_b)
 
 
-def option_a(players=True, score=True):
+# the 3-point line (step 5): around the floor point under each rim, a half ellipse of THREERX
+# pairs (along the court) by THREERY lines (in depth); src/players.s uses the same numbers
+THREERX, THREERY = 30, 64
+HOOPFX = (119, 20)      # the rims' centre pair: hoop 0 (right), hoop 1 (left)
+RIMROW = 127
+
+
+def three_hw(dy):
+    """the line's distance (pairs) from the rim's floor point along the court, |dy| lines away"""
+    import math
+    dy = abs(dy)
+    if dy >= THREERY:
+        return 0
+    return round(THREERX * math.sqrt(1 - (dy / THREERY) ** 2))
+
+
+def option_a(players=True, score=True, three=True):
     """A: full court seen from the side, night street court: black floor, white lines; teams
     cyan and red (one palette: no clash anywhere, the floor is black)"""
     p = Pairs('K')
@@ -39,6 +55,13 @@ def option_a(players=True, score=True):
     for t in range(0, 360, 6):                          # the centre circle
         import math
         p.set(70 + round(14 * math.cos(math.radians(t))), 126 + round(9 * math.sin(math.radians(t))), 'W')
+    if three:
+        for y in range(top + 1, bot):
+            if y % 3 == 2:
+                continue
+            hw = three_hw(y - RIMROW)
+            p.set(HOOPFX[0] - hw, y, 'W')
+            p.set(HOOPFX[1] + hw, y, 'W')
     for side, x, d in ((0, 12, 1), (1, 127, -1)):       # the hoops: post, board, red rim, net
         p.rect(x, 40, x + 1, 128, 'W')
         p.rect(x + d * 1 if d > 0 else x - 1, 40, x + d * 1 + 1 if d > 0 else x, 41, 'W')

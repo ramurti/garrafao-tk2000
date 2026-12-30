@@ -58,7 +58,8 @@ dribbling, a jump shot with an arc, steals, and a computer that keeps the score 
 | 2 | One player who runs in 8 directions with depth, animated; keyboard | screenshots; frames per second measured | **done** (`build/step2.png`, 28 frames/s) |
 | 3 | The ball: dribble, jump shot with an arc, the rim, basket or miss, rebound; the bounce sound | a Python model of the arc vs the 6502 version, position by position | **done** (`tools/testball.py`: 300 shots x 150 frames, 0 differences; `build/step3-seq.png`, `build/step3-miss.png`, `build/dribble.wav`) |
 | 4 | The second player and the computer (3 levels); steals; possession after a basket | scripted games in the emulator | **done** (`build/step4-seq.png`, `build/step4-block.png`; 2 minutes of play with no crash; 30 frames/s) |
-| 5 | Rules: clock, 2 and 3 points, shot clock, end of game; 1 or 2 players | full games in the emulator | |
+| 5a | The menu (1 or 2 against 2, 2 or 4 minutes), the game clock, the 3-point line, the shot clock, the end of the game | full games in the emulator | **done** (`build/step5a.png`; a 2-minute game to the end and back to the menu; 3 points checked; `tools/testball.py` with 2 and 3 points: 0 differences) |
+| 5b | 2 against 2: the pass (a short SPACE), you control the player with the ball or the one nearest to it; the computer's teammates | full games in the emulator | |
 | 6 | Sounds, one at a time (bounce, rim, basket, whistle, crowd) | WAVs to choose from | |
 | 7 | Title screen, music, tape `.ct2`, disk `.dsk`, instructions | load and play in the emulator | |
 
@@ -132,7 +133,26 @@ dribbling, a jump shot with an arc, steals, and a computer that keeps the score 
   frame); then 1 s with no steal.
 - **After a basket:** a pause of 1.5 s, then the other team restarts with the ball near the
   centre, on its own half; the defender in front of it.
-- **The tape** loads in about 50 s now (it was 105 s): the figures are made by the 6502.
+- **The tape** loads in about 65 s (step 5a added the menu and the texts; it was 50 s). Step 7
+  will pack the program to shorten it.
+- **The menu** (`tools/mktext.py`, our own letters in `tools/font.py`): up/down choose the row,
+  left/right the option, SPACE plays. The screen is a packed picture; the program draws only
+  the marks (a red block before the active row, a cyan bar under each choice).
+- **The clocks:** a second every 30 frames (the game runs at about 30.5 frames a second).
+  - The game clock counts down from 2:00 or 4:00. It does not stop after a basket.
+  - The shot clock: 15 s, shown over the board of the hoop being attacked. It runs only while
+    a player holds the ball on the floor. It starts again when the other team gets the ball or
+    when the ball touched the rim; not after a pass (2 against 2). At 0 the ball goes to the
+    other team, as after a basket, with no points.
+- **3 points:** the line is a half ellipse around each rim's floor point (30 pairs along the
+  court, 64 lines in depth), drawn on the court by `tools/mkcourt.py`, which also writes the
+  same shape for the program (`build/three.inc`). A shot counts 3 when the shooter's feet are
+  beyond it.
+- **The end:** at 0:00 a shot on its way still counts, and so does a ball off the rim or the
+  board that can still fall in. Then a box over the court says who won (or a draw); SPACE goes
+  back to the menu, which keeps the last choices.
+- **The computer's level** follows the score (no separate variable now: it is computed from
+  the two scores at each restart).
 
 ### Decisions taken by the assistant in step 4 (to confirm)
 
@@ -142,6 +162,14 @@ dribbling, a jump shot with an arc, steals, and a computer that keeps the score 
   get one if you want.
 - **You attack the right hoop**; the computer attacks the left one.
 - **After a basket the players are put back** near the centre (no inbound pass from the line).
+
+### Decisions taken by the assistant in step 5a (to confirm)
+
+- **Shot clock of 15 s** (games are short), shown over the board of the hoop being attacked,
+  as on real courts.
+- **A tied game ends as a draw** ("EMPATE!"), with no overtime. An extra minute is easy to add.
+- **In the menu, 2 against 2 can already be chosen** but still plays 1 against 1: it comes in
+  step 5b.
 
 ## 5. Choices that were offered (for the record)
 
@@ -173,5 +201,7 @@ apply the TK2000's real colour rules):
 | `tools/testshift.py` | the 6502's figure shifts checked against Python (py65) |
 | `tools/ballmodel.py`, `tools/testball.py` | the ball in Python, and the 6502 version checked against it (py65) |
 | `tools/mksprites.py` | the player figures, pre-shifted, and `build/sprites.png` |
+| `tools/font.py`, `tools/mktext.py` | our own letters; the menu screen and the end-of-game boxes (`build/menu.png`) |
+| `tools/mkcourt.py` | the court, packed, and the 3-point line's shape (`build/three.inc`) |
 | `tools/tkimg.py`, `tools/mockup.py` | TK2000 mock-ups with the real colour rules |
 | `tools/harness/`, `tools/mkct2.py`, `tools/mkdsk.py`... | the headless emulator and the tape/disk tools (from the tk2000-port skill) |

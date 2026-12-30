@@ -75,7 +75,7 @@ def at_rim(st):
         st['scored'] += 1
         st['vx'] = st['vd'] = 0
         st['vz'] = -0x80
-        st['points'][st['hoop']] += 2
+        st['points'][st['hoop']] += st.get('shotpts', 2)
         st['goal'] = st['hoop'] + 1
         return
     v = abs(st['vz']) >> 1

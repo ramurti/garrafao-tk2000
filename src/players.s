@@ -110,6 +110,7 @@ Jump:   lda     pjump
         lda     cur                 ; at the hoop of the shooter's team
         and     #1
         sta     hoop
+        jsr     ShotPts
         jsr     Shoot
 @land:  lda     pjump
         cmp     #JUMPLEN
@@ -120,6 +121,40 @@ Jump:   lda     pjump
         lda     JumpZ,x
         sta     pz
 @out:   rts
+; 2 or 3 points: the feet (the figure's centre pair, the row) beyond the 3-point line of the
+; hoop (build/three.inc, the line drawn on the court); behind the rim: 2
+ShotPts:
+        lda     #2
+        sta     shotpts
+        lda     py                  ; |row - RIMROW|
+        sec
+        sbc     #RIMROW
+        bcs     :+
+        eor     #$FF
+        adc     #1
+:       cmp     #64
+        bcs     @out
+        tay
+        lda     px
+        clc
+        adc     #3
+        sta     tmp
+        ldx     hoop
+        bne     @left
+        lda     #HOOPFX0            ; the right hoop: the court is on its left
+        sec
+        sbc     tmp
+        jmp     @cmp
+@left:  lda     tmp
+        sec
+        sbc     #HOOPFX1
+@cmp:   bcc     @out
+        cmp     ThreeHW,y
+        beq     @out
+        bcc     @out
+        inc     shotpts
+@out:   rts
+
 JumpZ:  .byte   0, 3, 5, 7, 9, 10, 11, 12, 13, 13, 14, 13, 13, 12, 11, 10, 9, 7, 5, 3, 0
 
 ; --- the move: 1 1/3 pairs sideways and 2 lines in depth a frame; the running cycle
@@ -245,7 +280,8 @@ Steal:  lda     stealwait
         bne     @j
 @out:   rts
 
-; --- after a basket: a pause, then the other team restarts with the ball
+; --- after a basket (or when the shot clock runs out: main.s Clocks): a pause, then the other
+; team restarts with the ball
 PAUSE   = 45
 Referee:
         lda     goal
@@ -254,18 +290,6 @@ Referee:
         bne     @count
         lda     #PAUSE
         sta     pause
-        lda     goal                ; the lead (the computer's level follows it)
-        cmp     #1
-        bne     :+
-        lda     lead
-        clc
-        adc     #2
-        sta     lead
-        rts
-:       lda     lead
-        sec
-        sbc     #2
-        sta     lead
 @out:   rts
 @count: dec     pause
         bne     @out
@@ -320,8 +344,14 @@ RecvFace: .byte 0, 1
 ; the computer's level from the lead: 3 when home leads by 6 or more, 1 when the visitors do,
 ; else 2 (so the score stays close, as in the classics)
 SetLevel:
+        lda     scoreV
+        jsr     Bin
+        sta     tmp
+        lda     scoreH
+        jsr     Bin
         ldx     #2
-        lda     lead
+        sec
+        sbc     tmp
         bmi     @neg
         cmp     #6
         bcc     @set
@@ -331,4 +361,20 @@ SetLevel:
         bcs     @set
         ldx     #1
 @set:   stx     level
+        rts
+
+; a BCD byte (0-99) in binary
+Bin:    pha
+        and     #$F0
+        lsr                         ; tens * 8
+        sta     binv
+        lsr
+        lsr                         ; tens * 2
+        clc
+        adc     binv
+        sta     binv
+        pla
+        and     #$0F
+        clc
+        adc     binv
         rts

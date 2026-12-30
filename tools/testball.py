@@ -71,11 +71,13 @@ def main():
         pjump = R.randrange(1, 21)
         seed = R.randrange(1, 65536)
         hoop = case & 1
+        pts = R.choice((2, 3))
         st = {'x': bx << 8, 'd': bd << 8, 'z': (pz + 25) << 8, 'bx': bx, 'bd': bd, 'bz': pz + 25,
-              'rnd': seed, 'points': [0, 0], 'thump': 0, 'hoop': hoop, 'goal': 0}
+              'rnd': seed, 'points': [0, 0], 'thump': 0, 'hoop': hoop, 'goal': 0,
+              'shotpts': pts}
         for k, v in (('bxl', 0), ('bx', bx), ('bdl', 0), ('bd', bd), ('bzl', 0), ('bz', pz + 25),
                      ('rnd', seed & 0xFF), ('rnd+1', seed >> 8), ('frames', 0), ('pjump', pjump), ('scoreH', 0), ('scoreV', 0),
-                     ('hoop', hoop), ('goal', 0)):
+                     ('hoop', hoop), ('goal', 0), ('shotpts', pts)):
             mem[lbl[k.split('+')[0]] + (1 if '+' in k else 0)] = v
         call('Shoot')
         M.shoot(st, pjump)
