@@ -6,10 +6,12 @@ chunk the speaker makes N periods of a pulse: on for W loops, off for R loops (5
 20 cycles of overhead a period). A narrower pulse sounds quieter, so the width falls to make the
 sound die away. The tables are indexed by the chunks left (the last chunk first).
 
-Variants (to choose from; ca65 -D RIMV=n picks one, default 0):
-  rim 0: metallic clang, two tones alternating (1.9 and 2.75 kHz), 10 chunks
-  rim 1: dry tink, one high tone (3.3 kHz), 6 chunks
-  rim 2: low clong, two tones alternating (1.15 and 1.6 kHz), 10 chunks
+Effects:
+  rim: metallic clang, two tones alternating (1.9 and 2.75 kHz), 10 chunks (owner's choice)
+  net (the basket), variants to choose from (ca65 -D NETV=n picks one, default 0):
+    0: long swish, a hiss of random high tones (2.5-6.5 kHz) swelling then dying, 36 chunks
+    1: short swish, the same hiss higher (3-7 kHz), 18 chunks
+    2: "plim", two notes going up (1.3 then 2 kHz), dying, 20 chunks
 """
 import sys
 
@@ -31,7 +33,26 @@ def tone(freqs, n, d0=0.5, d1=0.08):
     return out
 
 
-RIM = [tone((1900, 2750), 10), tone((3300,), 6), tone((1150, 1600), 10)]
+RIM = tone((1900, 2750), 10)
+
+
+def hiss(n, f0, f1, peak=0.3, rise=4, seed=0x5A):
+    """n chunks of random tones between f0 and f1 Hz: the duty swells over rise chunks to peak,
+    then dies away (a fixed pseudo-random sequence, so the build is reproducible)"""
+    out, r = [], seed
+    for k in range(n):
+        r = (r * 141 + 3) & 0xFF
+        f = f0 + (f1 - f0) * r / 255
+        if k < rise:
+            d = peak * (k + 1) / rise
+        else:
+            d = peak * (1 - (k - rise) / (n - rise)) + 0.03
+        out += tone((f,), 1, d, d)
+    return out
+
+
+NET = [hiss(36, 2500, 6500), hiss(18, 3000, 7000, rise=2),
+       tone((1300,), 8, 0.5, 0.35) + tone((2000,), 12, 0.5, 0.06)]
 
 
 def emit(name, chunks):
@@ -43,11 +64,12 @@ def emit(name, chunks):
 
 
 def main():
-    out = ['; made by tools/mksounds.py: the sound effects (chunks: pulse on W, off R loops, N times)',
-           '.ifndef RIMV', 'RIMV = 0', '.endif']
-    for v, ch in enumerate(RIM):
-        out.append(f'.if RIMV = {v}')
-        out += emit('Rim', ch)
+    out = ['; made by tools/mksounds.py: the sound effects (chunks: pulse on W, off R loops, N times)']
+    out += emit('Rim', RIM)
+    out += ['.ifndef NETV', 'NETV = 0', '.endif']
+    for v, ch in enumerate(NET):
+        out.append(f'.if NETV = {v}')
+        out += emit('Net', ch)
         out.append('.endif')
     open(sys.argv[1], 'w').write('\n'.join(out) + '\n')
     print(sys.argv[1])

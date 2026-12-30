@@ -702,6 +702,8 @@ AtRim:  lda     #BFREE
         bcs     @rim
         ; in: it drops through the net
         inc     scored
+        lda     #SNET               ; the swish
+        jsr     PlaySnd
         lda     #0
         sta     vxl
         sta     vxh

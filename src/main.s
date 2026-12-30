@@ -546,6 +546,7 @@ Wait:   ldx     waitn
 
 ; A = the effect (SRIM...): it starts now (in place of the one playing)
 SRIM    = 0
+SNET    = 1
 PlaySnd:
         tax
         lda     SndWLo,x
@@ -563,13 +564,13 @@ PlaySnd:
         lda     SndLen,x
         sta     sndt
         rts
-SndWLo: .byte   <RimW
-SndWHi: .byte   >RimW
-SndRLo: .byte   <RimR
-SndRHi: .byte   >RimR
-SndNLo: .byte   <RimN
-SndNHi: .byte   >RimN
-SndLen: .byte   RimLEN
+SndWLo: .byte   <RimW, <NetW
+SndWHi: .byte   >RimW, >NetW
+SndRLo: .byte   <RimR, <NetR
+SndRHi: .byte   >RimR, >NetR
+SndNLo: .byte   <RimN, <NetN
+SndNHi: .byte   >RimN, >NetN
+SndLen: .byte   RimLEN, NetLEN
 
 ; one chunk of the effect: N periods of a pulse, on W loops and off R loops; X kept
 Tone:   txa
