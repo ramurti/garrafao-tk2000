@@ -5,6 +5,7 @@
 ;         the bounce sound.
 ; Step 4: the computer's player (src/cpu.s), steals and blocks, the ball to the other team
 ;         after a basket (src/players.s).
+; Step 6: the sounds (tools/mksounds.py, the tone player in Wait), one at a time: the rim.
 ; Step 5b: 2 against 2: the pass (a short SPACE), you control the player with the ball or the
 ;         one nearest to it (a mark over its head), the computer moves the others.
 ; Step 5a: the menu (tools/mktext.py), the game clock, the shot clock (over the board of the
@@ -89,6 +90,13 @@ np:     .res 1              ; the number of players
 human:  .res 1              ; the player the keys move
 dtop:   .res 1              ; Digit: the top line
 off:    .res 2              ; DrawObj3
+sndt:   .res 1              ; the sound effect playing: chunks left (0: none)
+sndw:   .res 2              ; its tables (tools/mksounds.py): pulse on, off, periods
+sndr:   .res 2
+sndn:   .res 2
+cw:     .res 1              ; (the chunk being played)
+cr:     .res 1
+cn:     .res 1
 ; src/shift.s
 region: .res 1
 blk:    .res 1
@@ -320,6 +328,7 @@ NewGame:
         sta     human
         sta     tick
         sta     rimtouch
+        sta     sndt
         lda     #$FF
         sta     shotteam
         ldx     msel                ; 1 or 2 against 2
@@ -518,7 +527,12 @@ BanHi:  .byte   >Ban0Lz, >Ban1Lz, >Ban2Lz
 WAITN   = 15                        ; chunks of about 1.3 ms (1 against 1)
 WAITN4  = 5                         ; (2 against 2)
 Wait:   ldx     waitn
-@o:     lda     thump
+@o:     lda     sndt                ; an effect first, then the bounce
+        beq     @th
+        dec     sndt
+        jsr     Tone
+        jmp     @n
+@th:    lda     thump
         beq     @quiet
         dec     thump
         jsr     Thump               ; (one chunk's time)
@@ -528,6 +542,57 @@ Wait:   ldx     waitn
         bne     @i
 @n:     dex
         bne     @o
+        rts
+
+; A = the effect (SRIM...): it starts now (in place of the one playing)
+SRIM    = 0
+PlaySnd:
+        tax
+        lda     SndWLo,x
+        sta     sndw
+        lda     SndWHi,x
+        sta     sndw+1
+        lda     SndRLo,x
+        sta     sndr
+        lda     SndRHi,x
+        sta     sndr+1
+        lda     SndNLo,x
+        sta     sndn
+        lda     SndNHi,x
+        sta     sndn+1
+        lda     SndLen,x
+        sta     sndt
+        rts
+SndWLo: .byte   <RimW
+SndWHi: .byte   >RimW
+SndRLo: .byte   <RimR
+SndRHi: .byte   >RimR
+SndNLo: .byte   <RimN
+SndNHi: .byte   >RimN
+SndLen: .byte   RimLEN
+
+; one chunk of the effect: N periods of a pulse, on W loops and off R loops; X kept
+Tone:   txa
+        pha
+        ldy     sndt
+        lda     (sndw),y
+        sta     cw
+        lda     (sndr),y
+        sta     cr
+        lda     (sndn),y
+        sta     cn
+@p:     bit     SPKR
+        ldy     cw
+:       dey
+        bne     :-
+        bit     SPKR
+        ldy     cr
+:       dey
+        bne     :-
+        dec     cn
+        bne     @p
+        pla
+        tax
         rts
 
 ; one chunk of the bounce: 8 slots of ~160 cycles; in each the speaker clicks or not, at random,
@@ -1197,6 +1262,7 @@ ShiftOf:
 Court:  .incbin "build/court.lz"
         .include "build/three.inc"
         .include "build/text.inc"
+        .include "build/sounds.inc"
         .include "build/sprites.inc"
 SprFree:                            ; (the figures' shifts start here: src/shift.s)
 

@@ -60,7 +60,7 @@ dribbling, a jump shot with an arc, steals, and a computer that keeps the score 
 | 4 | The second player and the computer (3 levels); steals; possession after a basket | scripted games in the emulator | **done** (`build/step4-seq.png`, `build/step4-block.png`; 2 minutes of play with no crash; 30 frames/s) |
 | 5a | The menu (1 or 2 against 2, 2 or 4 minutes), the game clock, the 3-point line, the shot clock, the end of the game | full games in the emulator | **done** (`build/step5a.png`; a 2-minute game to the end and back to the menu; 3 points checked; `tools/testball.py` with 2 and 3 points: 0 differences) |
 | 5b | 2 against 2: the pass (a short SPACE), you control the player with the ball or the one nearest to it; the computer's teammates | full games in the emulator | **done** (`build/step5b.png`; 2- and 4-minute games to the end; passes both ways; 30 frames/s in both modes) |
-| 6 | Sounds, one at a time (bounce, rim, basket, whistle, crowd) | WAVs to choose from | |
+| 6 | Sounds, one at a time (bounce, rim, basket, whistle, crowd) | WAVs to choose from | in progress: bounce done (step 3); rim: 3 variants in `build/rim0.wav`, `rim1.wav`, `rim2.wav` (owner to choose; the game uses 0) |
 | 7 | Title screen, music, tape `.ct2`, disk `.dsk`, instructions | load and play in the emulator | |
 
 ## 3. The owner's decisions (29/12/2026)
@@ -170,6 +170,13 @@ dribbling, a jump shot with an arc, steals, and a computer that keeps the score 
   - To keep 30 frames a second with 4 players, the players are drawn and erased by faster
     routines made for their 3-byte width (`DrawObj3`, `Erase3`), and the frame's wait is
     shorter in 2 against 2.
+- **Sound effects** (step 6, `tools/mksounds.py`): a tone player inside the frame's wait.
+  Each effect is a list of chunks of about 1.3 ms; in each the speaker makes a few periods of a
+  pulse whose width falls, so the sound dies away. An effect has priority over the bounce.
+  With 2 against 2 the wait is shorter (5 chunks), so a long effect is spread over 2 frames.
+  - The rim: variant 0 a metallic clang (1.9 and 2.75 kHz alternating, 13 ms), 1 a dry high
+    tink (3.3 kHz, 8 ms), 2 a low clong (1.15 and 1.6 kHz, 13 ms). `make CAFLAGS="-D RIMV=1"`
+    builds another one.
 - **Instructions for the player:** `INSTRUCOES.txt` (in Portuguese).
 - **The computer's level** follows the score (no separate variable now: it is computed from
   the two scores at each restart).
@@ -227,6 +234,7 @@ apply the TK2000's real colour rules):
 | `tools/ballmodel.py`, `tools/testball.py` | the ball in Python, and the 6502 version checked against it (py65) |
 | `tools/mksprites.py` | the player figures, pre-shifted, and `build/sprites.png` |
 | `tools/font.py`, `tools/mktext.py` | our own letters; the menu screen and the end-of-game boxes (`build/menu.png`) |
+| `tools/mksounds.py` | the sound effects' tables (variants to choose from) |
 | `tools/mkcourt.py` | the court, packed, and the 3-point line's shape (`build/three.inc`) |
 | `tools/tkimg.py`, `tools/mockup.py` | TK2000 mock-ups with the real colour rules |
 | `tools/harness/`, `tools/mkct2.py`, `tools/mkdsk.py`... | the headless emulator and the tape/disk tools (from the tk2000-port skill) |

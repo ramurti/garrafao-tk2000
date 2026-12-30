@@ -723,7 +723,9 @@ AtRim:  lda     #BFREE
         inx
         stx     goal
 @out:   rts
-@rim:   lda     vzh                 ; up again at half the speed
+@rim:   lda     #SRIM               ; the clang
+        jsr     PlaySnd
+        lda     vzh                 ; up again at half the speed
         bpl     :+
         jsr     NegVZ
 :       lsr     vzh
