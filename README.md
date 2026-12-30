@@ -51,18 +51,42 @@ dribbling, a jump shot with an arc, steals, and a computer that keeps the score 
 
 ## 2. The plan (one step at a time; each one tested in the emulator and shown before the next)
 
-| Step | What it delivers | How it is tested |
-|---|---|---|
-| 0 | Study of the original, mock-ups of the court | `cmp` identical; `build/layouts.png` |
-| 1 | The court and the scoreboard drawn on the TK2000 (the chosen layout and colours) | emulator screenshot vs the mock-up |
-| 2 | One player who runs in 8 directions with depth, animated; keyboard | screenshots; frames per second measured |
-| 3 | The ball: dribble, jump shot with an arc, the rim, basket or miss, rebound | a Python model of the arc vs the 6502 version, position by position |
-| 4 | The second player and the computer (3 levels); steals; possession after a basket | scripted games in the emulator |
-| 5 | Rules: clock, 2 and 3 points, shot clock, end of game; 1 or 2 players | full games in the emulator |
-| 6 | Sounds, one at a time (bounce, rim, basket, whistle, crowd) | WAVs to choose from |
-| 7 | Title screen, music, tape `.ct2`, disk `.dsk`, instructions | load and play in the emulator |
+| Step | What it delivers | How it is tested | Status |
+|---|---|---|---|
+| 0 | Study of the original, mock-ups of the court | `cmp` identical; `build/layouts.png` | **done** |
+| 1 | The court and the scoreboard drawn on the TK2000 (the chosen layout and colours) | emulator screenshot vs the mock-up | **done** (`build/shot.png`) |
+| 2 | One player who runs in 8 directions with depth, animated; keyboard | screenshots; frames per second measured | |
+| 3 | The ball: dribble, jump shot with an arc, the rim, basket or miss, rebound | a Python model of the arc vs the 6502 version, position by position | |
+| 4 | The second player and the computer (3 levels); steals; possession after a basket | scripted games in the emulator | |
+| 5 | Rules: clock, 2 and 3 points, shot clock, end of game; 1 or 2 players | full games in the emulator | |
+| 6 | Sounds, one at a time (bounce, rim, basket, whistle, crowd) | WAVs to choose from | |
+| 7 | Title screen, music, tape `.ct2`, disk `.dsk`, instructions | load and play in the emulator | |
 
-## 3. Choices for the owner (shown as options)
+## 3. The owner's decisions (29/12/2026)
+
+- **Court:** layout A, the whole court from the side, a night street court.
+- **Menu:**
+  - 1 against 1, or 2 against 2.
+  - 2 or 4 minutes.
+- **Opponent:** only against the computer.
+- **Keys:** only the arrows and SPACE.
+- **2 against 2:** the player with the ball chooses between passing to the teammate and shooting.
+
+### Decisions taken by the assistant (to confirm)
+
+- **SPACE in 2 against 2:**
+  - A short press (released within about 1/4 s) passes.
+  - Holding it jumps, and releasing it shoots, as in a jump shot.
+  - In 1 against 1, SPACE always shoots.
+- **Who you control in 2 against 2:**
+  - In attack, the player with the ball.
+  - In defence, the teammate nearest the ball.
+  - The computer moves the other one.
+- **Scoreboard:**
+  - White digits drawn in whole pixel pairs, so they show no colour fringes.
+  - A cyan bar under the home score (you), a red bar under the visitors (the computer).
+
+## 4. Choices that were offered (for the record)
 
 **Layout and colours** (`build/layouts.png`; tools: `tools/mockup.py`, `tools/tkimg.py`, which
 apply the TK2000's real colour rules):

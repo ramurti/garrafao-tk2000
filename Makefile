@@ -1,0 +1,27 @@
+PY = .venv/bin/python
+TK2000_SRC ?= ../tk2000/src
+SDL_INC    ?= /opt/homebrew/include/SDL2
+SDL_LIB    ?= /opt/homebrew/lib
+EMU_SRC     = Bus.cpp Cpu6502.cpp Rom.cpp Ram.cpp Video.cpp Audio.cpp Keyboard.cpp Tape.cpp Disk.cpp
+
+all: build/garrafao.ct2
+
+build/court.lz: tools/mkcourt.py tools/mockup.py tools/tkimg.py tools/lz.py
+	mkdir -p build
+	$(PY) tools/mkcourt.py $@ build/court.png
+
+build/garrafao.bin: src/*.s cfg/garrafao.cfg build/court.lz
+	ca65 -g -I src -I . -o build/main.o -l build/main.lst src/main.s
+	ld65 -C cfg/garrafao.cfg -m build/garrafao.map -Ln build/garrafao.lbl -o $@ build/main.o
+
+build/garrafao.ct2: build/garrafao.bin tools/mkct2.py
+	$(PY) tools/mkct2.py build/garrafao.bin 0x4000 0x4000 GARRAF $@
+
+build/run: tools/harness/run.cpp $(addprefix $(TK2000_SRC)/,$(EMU_SRC))
+	c++ -std=c++17 -O2 -w -I$(TK2000_SRC) -I$(SDL_INC) -include $(TK2000_SRC)/pch.h \
+		tools/harness/run.cpp $(addprefix $(TK2000_SRC)/,$(EMU_SRC)) -L$(SDL_LIB) -lSDL2 -o $@
+
+# a screenshot of the real program in the emulator
+shot: build/garrafao.ct2 build/run
+	./build/run build/garrafao.ct2 -t 40 -s 39:build/shot.ppm > /dev/null
+	$(PY) -c "from PIL import Image; Image.open('build/shot.ppm').resize((560, 384)).save('build/shot.png')"

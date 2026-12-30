@@ -22,11 +22,12 @@ def scoreboard(p, a, b, clock, col_a, col_b):
     text(p, 120, 3, b, col_b)
 
 
-def option_a():
+def option_a(players=True, score=True):
     """A: full court seen from the side, night street court: black floor, white lines; teams
     cyan and red (one palette: no clash anywhere, the floor is black)"""
     p = Pairs('K')
-    scoreboard(p, '12', '08', '2:47', 'C', 'R')
+    if score:
+        scoreboard(p, '12', '08', '2:47', 'C', 'R')
     for x in range(0, 140, 3):                          # the lights / crowd behind
         p.set(x, 16 + (x * 7) % 5, 'W' if x % 2 else 'C')
     top, bot = 70, 182
@@ -47,9 +48,10 @@ def option_a():
             p.set(bx + d * (2 + i), 50, 'R')
         for i in range(4):
             p.set(bx + d * (3 + i), 51 + i % 2 + i, 'W')
-    p.sprite(40, 110, RUN, {'h': 'W', 'j': 'C', 's': 'C', 'l': 'W'})
-    p.sprite(88, 96, SHOOT, {'h': 'W', 'j': 'R', 's': 'R', 'l': 'W'})
-    p.sprite(89, 90, BALL, {'o': 'R'})
+    if players:
+        p.sprite(40, 110, RUN, {'h': 'W', 'j': 'C', 's': 'C', 'l': 'W'})
+        p.sprite(88, 96, SHOOT, {'h': 'W', 'j': 'R', 's': 'R', 'l': 'W'})
+        p.sprite(89, 90, BALL, {'o': 'R'})
     return p
 
 
