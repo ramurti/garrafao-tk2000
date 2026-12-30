@@ -60,7 +60,7 @@ dribbling, a jump shot with an arc, steals, and a computer that keeps the score 
 | 4 | The second player and the computer (3 levels); steals; possession after a basket | scripted games in the emulator | **done** (`build/step4-seq.png`, `build/step4-block.png`; 2 minutes of play with no crash; 30 frames/s) |
 | 5a | The menu (1 or 2 against 2, 2 or 4 minutes), the game clock, the 3-point line, the shot clock, the end of the game | full games in the emulator | **done** (`build/step5a.png`; a 2-minute game to the end and back to the menu; 3 points checked; `tools/testball.py` with 2 and 3 points: 0 differences) |
 | 5b | 2 against 2: the pass (a short SPACE), you control the player with the ball or the one nearest to it; the computer's teammates | full games in the emulator | **done** (`build/step5b.png`; 2- and 4-minute games to the end; passes both ways; 30 frames/s in both modes) |
-| 6 | Sounds, one at a time (bounce, rim, basket, whistle, crowd) | WAVs to choose from | in progress: bounce done (step 3); rim done (the metallic clang, owner's choice 30/12); basket: 3 variants in `build/net0.wav`, `net1.wav`, `net2.wav`, `net0-2x2.wav` (owner to choose; the game uses 0) |
+| 6 | Sounds, one at a time (bounce, rim, basket, whistle, crowd) | WAVs to choose from | in progress: bounce done (step 3); rim done (the metallic clang, owner's choice 30/12); basket done (the long swish, owner's choice 30/12); whistle (shot clock): 3 variants in `build/whistle0.wav`, `whistle1.wav`, `whistle2.wav`, `whistle-jogo.wav` (owner to choose; the game uses 0) |
 | 7 | Title screen, music, tape `.ct2`, disk `.dsk`, instructions | load and play in the emulator | |
 
 ## 3. The owner's decisions (29/12/2026)
@@ -179,7 +179,12 @@ dribbling, a jump shot with an arc, steals, and a computer that keeps the score 
   - The basket (the ball through the net): variant 0 a long swish, a hiss of random high tones
     (2.5-6.5 kHz) that swells and dies (36 chunks, 3 frames); 1 a short, higher swish (18
     chunks); 2 a "plim", two notes going up (1.3 then 2 kHz, 20 chunks).
-    `make CAFLAGS="-D NETV=1"` builds another one.
+    The owner chose the long swish (variant 0) on 30/12/2026.
+  - The whistle (the shot clock runs out): played at once by `Blow`, a square wave from a
+    list of segments, while the game waits (play stops at a whistle anyway); it comes after
+    the frame that shows 00. Variant 0 a referee's trill (3.0 and 2.6 kHz alternating every
+    12 ms, 400 ms); 1 two short trilled blasts (150 ms each, 80 ms apart); 2 one steady blast
+    (2.8 kHz, 350 ms). `make CAFLAGS="-D WHV=1"` builds another one.
 - **Instructions for the player:** `INSTRUCOES.txt` (in Portuguese).
 - **The computer's level** follows the score (no separate variable now: it is computed from
   the two scores at each restart).

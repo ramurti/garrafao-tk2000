@@ -329,6 +329,7 @@ NewGame:
         sta     tick
         sta     rimtouch
         sta     sndt
+        sta     whist
         lda     #$FF
         sta     shotteam
         ldx     msel                ; 1 or 2 against 2
@@ -384,7 +385,11 @@ Frame:  jsr     ChooseHuman         ; (src/players.s: 2 against 2)
         beq     :+
         jsr     ScoreAll
 :       jsr     EndCheck
-        jsr     Wait
+        lda     whist               ; the whistle stops the game a moment (in place of the wait)
+        beq     :+
+        jsr     Blow
+        jmp     Frame
+:       jsr     Wait
         jmp     Frame
 
 ; --- the clocks: a second every FPS frames ----------------------------------------------------
@@ -435,6 +440,8 @@ Clocks: inc     tick
         clc                         ; basket (src/players.s Referee), with no points
         adc     #1
         sta     goal
+        lda     #1                  ; and the whistle, once the board shows 00
+        sta     whist
 @out:   rts
 
 ; --- the end: 0:00 and no ball that can still go in --------------------------------------------
@@ -571,6 +578,37 @@ SndRHi: .byte   >RimR, >NetR
 SndNLo: .byte   <RimN, <NetN
 SndNHi: .byte   >RimN, >NetN
 SndLen: .byte   RimLEN, NetLEN
+
+; the whistle: a square wave, all at once (the game waits). Whistle: segments of a half period
+; (L loops; bit 7 set: silent) and a count of periods, ended by a 0. A period is 10L+32 cycles.
+Blow:   lda     #0
+        sta     whist
+        ldy     #0
+@seg:   lda     Whistle,y
+        beq     @end
+        sta     cw
+        lda     Whistle+1,y
+        sta     cn
+@p:     lda     cw
+        bmi     :+
+        bit     SPKR
+:       and     #$7F
+        tax
+:       dex
+        bne     :-
+        lda     cw
+        bmi     :+
+        bit     SPKR
+:       and     #$7F
+        tax
+:       dex
+        bne     :-
+        dec     cn
+        bne     @p
+        iny
+        iny
+        bne     @seg
+@end:   rts
 
 ; one chunk of the effect: N periods of a pulse, on W loops and off R loops; X kept
 Tone:   txa
@@ -1288,6 +1326,7 @@ mrow:   .res 1                      ; (0: 2 minutes); the active row
 tick:   .res 1                      ; frames of this second
 shotc:  .res 1                      ; the shot clock (BCD)
 shotteam: .res 1                    ; the team it runs for ($FF: none yet)
+whist:  .res 1                      ; blow the whistle after this frame
 rimtouch: .res 1                    ; the ball touched the rim: the shot clock starts again
 dbits:  .res 1
 binv:   .res 1

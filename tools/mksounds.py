@@ -12,6 +12,13 @@ Effects:
     0: long swish, a hiss of random high tones (2.5-6.5 kHz) swelling then dying, 36 chunks
     1: short swish, the same hiss higher (3-7 kHz), 18 chunks
     2: "plim", two notes going up (1.3 then 2 kHz), dying, 20 chunks
+  (the owner chose 0)
+  whistle (the shot clock): not in chunks but played at once by Blow (the game waits); a list
+  of segments (half-period loops L, bit 7 = silent; periods), a period being 10L+32 cycles.
+  Variants (ca65 -D WHV=n, default 0):
+    0: a referee's trill, 3.0 and 2.6 kHz alternating every 12 ms, 400 ms
+    1: two short trilled blasts (3.2/2.8 kHz), 150 ms each, 80 ms apart
+    2: one steady blast, 2.8 kHz, 350 ms
 """
 import sys
 
@@ -55,6 +62,29 @@ NET = [hiss(36, 2500, 6500), hiss(18, 3000, 7000, rise=2),
        tone((1300,), 8, 0.5, 0.35) + tone((2000,), 12, 0.5, 0.06)]
 
 
+def blow(parts):
+    """parts: (freq Hz or 0 for silence, ms) -> segments (L, periods), at most 255 periods each"""
+    out = []
+    for f, ms in parts:
+        ff = f or 2000
+        L = max(1, min(127, round((CPU / ff - 32) / 10)))
+        n = round(ms / 1000 * CPU / (10 * L + 32))
+        while n > 0:
+            k = min(255, n)
+            out.append((L | (0 if f else 0x80), k))
+            n -= k
+    return out
+
+
+def trill(f0, f1, ms, step=12):
+    return [((f0, f1)[i % 2], step) for i in range(round(ms / step))]
+
+
+WHISTLE = [blow(trill(3000, 2600, 400)),
+           blow(trill(3200, 2800, 150) + [(0, 80)] + trill(3200, 2800, 150)),
+           blow([(2800, 350)])]
+
+
 def emit(name, chunks):
     rev = chunks[::-1]
     return [f'{name}LEN = {len(chunks)}',
@@ -70,6 +100,11 @@ def main():
     for v, ch in enumerate(NET):
         out.append(f'.if NETV = {v}')
         out += emit('Net', ch)
+        out.append('.endif')
+    out += ['.ifndef WHV', 'WHV = 0', '.endif']
+    for v, sg in enumerate(WHISTLE):
+        out.append(f'.if WHV = {v}')
+        out.append('Whistle: .byte ' + ','.join(f'{a},{b}' for a, b in sg) + ',0')
         out.append('.endif')
     open(sys.argv[1], 'w').write('\n'.join(out) + '\n')
     print(sys.argv[1])
