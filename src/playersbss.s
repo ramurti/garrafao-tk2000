@@ -12,3 +12,4 @@ Prevk:  .res NPMAX
 Pcharge: .res NPMAX
 dsum:   .res 1                      ; Dist
 pause:  .res 1                      ; frames left of the pause after a basket
+sbox2:  .res 1              ; (steals: twice the touch's size)

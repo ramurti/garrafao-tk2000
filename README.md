@@ -203,15 +203,24 @@ dribbling, a jump shot with an arc, steals, and a computer that keeps the score 
   is a square wave (the buzzer's pulse routine, 20-cycle loops); SPACE is read every 1/16th.
 - **For the player:** `dist/` holds the tape (`garrafao.ct2`), the disk (`garrafao.dsk`) and the
   instructions (`INSTRUCOES.txt`, in Portuguese); `make` refreshes the tape and the disk there.
-- **The computer's level** follows the score (no separate variable now: it is computed from
-  the two scores at each restart).
+- **The computer's level** is the menu's third row (31/12/2026, at the owner's request: easy,
+  medium, hard; medium the first time); it no longer follows the score. It sets the computer's
+  hesitation, shot timing, steals and blocks, and your own chance to steal (40, 24 or 12 /256
+  per frame). Your touch for a steal is wider than the computer's (6 pairs and 6 lines against
+  4) and the ball may be higher in the dribble (under 9 against 5): with the two figures on top
+  of each other for 1 s, in the emulator you stole 13, 10 and 5 times out of 15.
+- **Overlapping players** (31/12/2026, after the owner saw "little squares" on their player
+  when the computer came close): each figure's inner gaps (between the arms and the body,
+  between the legs) are now black in its mask, so the figure in front hides the one behind
+  completely inside its outline instead of making a mosaic of the two; and your player counts
+  8 lines nearer when the depths are compared, so that at about the same depth it stays whole,
+  on top, instead of the two swapping every frame.
 
 ### Decisions taken by the assistant in step 4 (confirmed by the owner on 30/12/2026)
 
-- **The computer's level is automatic:** 2 when the score is close, 3 when you lead by 6 points or
-  more, 1 when it leads by 6 or more. This keeps games close, as the studied cartridge does
-  (its computer speeds up after each basket). The menu you chose has no level choice; it can
-  get one if you want.
+- **The computer's level was automatic** (2 when the score is close, 3 when you lead by 6 or
+  more, 1 when it leads by 6 or more); on 31/12/2026 the owner asked for 3 levels to choose,
+  and the menu's choice replaced it.
 - **You attack the right hoop**; the computer attacks the left one.
 - **After a basket the players are put back** near the centre (no inbound pass from the line).
 

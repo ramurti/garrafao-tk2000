@@ -141,6 +141,8 @@ Start:  sei
         sta     msel
         sta     msel+1
         sta     mrow
+        lda     #1                  ; the level: medium
+        sta     msel+2
 :       jsr     ReadKeys            ; SPACE (pressed after the title showed) goes on
         and     #KSPACE
         bne     :-
@@ -176,22 +178,37 @@ Menu:   ldx     #$FF                ; (also from the end of a game)
         and     #KSPACE
         beq     @nosp
         jmp     NewGame
-@nosp:  lda     keys
-        and     #KUP|KDOWN
+@nosp:  lda     keys                ; up/down: the row (round)
+        and     #KUP
         beq     :+
-        lda     mrow
-        eor     #1
+        dec     mrow
+        bpl     :+
+        lda     #MENUROWS-1
         sta     mrow
-:       ldx     mrow
+:       lda     keys
+        and     #KDOWN
+        beq     :+
+        inc     mrow
+        lda     mrow
+        cmp     #MENUROWS
+        bcc     :+
+        lda     #0
+        sta     mrow
+:       ldx     mrow                ; left/right: the option (no wrap)
         lda     keys
         and     #KLEFT
         beq     :+
-        lda     #0
-        sta     msel,x
+        lda     msel,x
+        beq     :+
+        dec     msel,x
 :       lda     keys
         and     #KRIGHT
         beq     :+
-        lda     #1
+        lda     msel,x
+        clc
+        adc     #1
+        cmp     MenuNOpt,x
+        bcs     :+
         sta     msel,x
 :       jsr     MenuMarks
         jmp     @loop
@@ -220,22 +237,30 @@ MenuMarks:
         clc
         adc     #10
         sta     row
-        lda     #0                  ; option 0
-        jsr     @bar
-        lda     #1
-        jsr     @bar
+        lda     #0
+        sta     mopt
+@o:     jsr     @bar
+        inc     mopt
+        lda     mopt
         ldx     i
+        cmp     MenuNOpt,x
+        bne     @o
         inx
-        cpx     #2
+        cpx     #MENUROWS
         bne     @r
         rts
-@bar:   sta     tmp2                ; option A: chosen in row i?
+@bar:   ldx     i                   ; option mopt of row i: its column, then chosen or not
+        txa
+        asl
+        adc     i                   ; (carry clear: a small number)
+        adc     mopt
         tay
         lda     MenuOptCol,y
         sta     col
-        ldx     i
+        lda     MenuBarW,x
+        sta     ow
         lda     msel,x
-        cmp     tmp2
+        cmp     mopt
         bne     @no
         lda     #$D5                ; cyan (even columns)
         ldy     #$AA
@@ -244,8 +269,6 @@ MenuMarks:
         tay
 @f:     sta     tmp
         sty     tmp2
-        lda     #12
-        sta     ow
         lda     #2
         sta     lines
         lda     row
@@ -254,8 +277,6 @@ MenuMarks:
         pla
         sta     row
         rts
-MenuRowY:   .byte   MENUROW0, MENUROW1
-MenuOptCol: .byte   MENUOPT0, MENUOPT1
 
 ; fill ow bytes x lines lines at (col, row) of page 1: tmp in the even columns, tmp2 in the odd
 Fill:   ldx     row
@@ -867,17 +888,32 @@ EraseAll:
 @out:   rts
 
 ; --- draw the players and the ball, the furthest first (the smaller row) ---------------------
+HUMBONUS = 8
 DrawAll:
         ldx     #0                  ; Depth: the players, then the ball
-:       lda     Py,x
-        sta     Depth,x
+@dep:   lda     Py,x
+        cpx     human               ; yours counts a little nearer: when two players stand
+        bne     :+                  ; at about the same depth yours stays whole, on top,
+        clc                         ; instead of the two swapping every frame
+        adc     #HUMBONUS
+:       sta     Depth,x
         lda     #0
         sta     Done,x
         inx
         cpx     np
-        bne     :-
+        bne     @dep
+        lda     bstate              ; the ball in your hands: the same bonus
+        cmp     #BHELD
+        bne     @bd
+        lda     holder
+        cmp     human
+        bne     @bd
         lda     bd
-        sta     Depth,x
+        clc
+        adc     #HUMBONUS
+        bne     @bds
+@bd:    lda     bd
+@bds:   sta     Depth,x
         lda     #0
         sta     Done,x
         inx
@@ -1434,7 +1470,8 @@ Done:   .res NPMAX + 1
 nobj:   .res 1
 i:      .res 1
 tmp2:   .res 1
-msel:   .res 2                      ; the menu's choices: the teams (0: 1 against 1), the time
+mopt:   .res 1                      ; (the menu's marks: the option drawn)
+msel:   .res 3                      ; the menu's choices: the teams (0: 1 against 1), the time, the level (0-2)
 mrow:   .res 1                      ; (0: 2 minutes); the active row
 tick:   .res 1                      ; frames of this second
 shotc:  .res 1                      ; the shot clock (BCD)

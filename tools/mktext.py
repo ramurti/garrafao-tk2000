@@ -14,12 +14,13 @@ from tkimg import Pairs, render  # noqa: E402
 from font import text, width  # noqa: E402
 from lz import compress  # noqa: E402
 
-ROWS = (80, 106)            # the menu's two rows: the teams, the time
-OPTX = (42, 91)             # the options' first pair: byte columns 12 and 26
+ROWS = (70, 94, 118)        # the menu's rows: the teams, the time, the level
+OPTX = ((42, 91), (42, 91), (42, 70, 98))   # the options' first pairs (multiples of 7 / 2:
+BARW = (12, 12, 8)          # whole bytes, columns 12 26 / 12 20 28); the bars' widths, bytes
 LABELX = 7
 TITLE = 'GARRAFÃO'
-OPTS = (('1 CONTRA 1', '2 CONTRA 2'), ('2 MINUTOS', '4 MINUTOS'))
-LABELS = ('TIMES', 'TEMPO')
+OPTS = (('1 CONTRA 1', '2 CONTRA 2'), ('2 MINUTOS', '4 MINUTOS'), ('FÁCIL', 'MÉDIO', 'DIFÍCIL'))
+LABELS = ('TIMES', 'TEMPO', 'NÍVEL')
 BANCOL, BANW, BANROW, BANH = 8, 24, 22, 27
 RESULTS = ('VOCÊ VENCEU!', 'O COMPUTADOR VENCEU', 'EMPATE!')
 
@@ -39,7 +40,7 @@ def menu():
     p.rect((140 - tw) // 2, 50, (140 + tw) // 2, 51, 'R')
     for r, y in enumerate(ROWS):
         text(p, LABELX, y, LABELS[r])
-        for o, x in enumerate(OPTX):
+        for o, x in enumerate(OPTX[r]):
             text(p, x, y, OPTS[r][o])
     for y, s in ((150, 'SETAS: ESCOLHER'), (166, 'ESPAÇO: JOGAR')):
         text(p, (140 - width(s)) // 2, y, s)
@@ -72,9 +73,16 @@ def main():
     m = menu()
     mrows = m.encode()
     mlz = compress(page_bytes(mrows))
+    for r in range(len(ROWS)):
+        assert all(x * 2 % 7 == 0 for x in OPTX[r])
     lines = ['; made by tools/mktext.py: the menu screen and the end-of-game banners',
-             f'MENUROW0 = {ROWS[0]}', f'MENUROW1 = {ROWS[1]}',
-             f'MENUOPT0 = {OPTX[0] * 2 // 7}', f'MENUOPT1 = {OPTX[1] * 2 // 7}',
+             f'MENUROWS = {len(ROWS)}',
+             'MenuRowY:   .byte ' + ','.join(map(str, ROWS)),
+             'MenuNOpt:   .byte ' + ','.join(str(len(o)) for o in OPTX),
+             'MenuBarW:   .byte ' + ','.join(map(str, BARW)),
+             '; the options\' byte columns, 3 per row',
+             'MenuOptCol: .byte ' + ','.join(str(x * 2 // 7) for o in OPTX
+                                              for x in (list(o) + [0] * 3)[:3]),
              f'BANCOL = {BANCOL}', f'BANW = {BANW}', f'BANROW = {BANROW}', f'BANH = {BANH}']
     lines += emit('MenuLz', mlz)
     sizes = [len(mlz)]

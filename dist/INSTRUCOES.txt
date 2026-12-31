@@ -31,14 +31,17 @@ O MENU
 
    TIMES   1 CONTRA 1   ou   2 CONTRA 2
    TEMPO   2 MINUTOS    ou   4 MINUTOS
+   NÍVEL   FÁCIL   ou   MÉDIO   ou   DIFÍCIL
 
 - Setas para cima e para baixo: escolhem a linha (marcada com o
-  quadrado vermelho).
+  quadrado vermelho). Da última linha a seta para baixo volta à
+  primeira, e vice-versa.
 - Setas para a esquerda e para a direita: escolhem a opção (marcada
   com a barra ciano).
 - ESPAÇO: começa o jogo.
 
-O menu guarda a última escolha para a próxima partida.
+O menu guarda a última escolha para a próxima partida. Na primeira
+vez o nível vem em MÉDIO.
 
 
 AS TECLAS
@@ -92,10 +95,12 @@ AS REGRAS
 - Roubo de bola: não há tecla para roubar. Fique colado em quem está
   driblando, com os dois bonecos quase um em cima do outro, e o jogo
   tenta o roubo sozinho a cada instante em que a bola está baixa, no
-  quique do drible. A chance é pequena a cada instante, mas somada
-  ela cresce: uns 2 segundos colado costumam bastar. Não vale se um
-  dos dois estiver no ar (pulando você não rouba). Depois de um roubo
-  há um segundo sem novo roubo. O computador rouba do mesmo jeito.
+  quique do drible. Colado de verdade, em 1 segundo você costuma
+  roubar quase sempre no FÁCIL, duas vezes em três no MÉDIO e uma
+  vez em três no DIFÍCIL. Não vale se um dos dois estiver no ar
+  (pulando você não rouba). Depois de um roubo há um segundo sem novo
+  roubo. O computador também rouba, mas precisa chegar mais perto que
+  você e pegar a bola mais baixa.
 - Toco: um jogador que está no ar pega o arremesso do adversário se a
   bola passar pelas mãos dele.
 - Passe: nos primeiros momentos só o companheiro pode pegar a bola.
@@ -125,13 +130,13 @@ O FIM DO JOGO
 O COMPUTADOR
 ------------
 
-O computador joga melhor ou pior conforme o placar:
+O nível escolhido no menu vale a partida inteira:
 
-- Equilibrado: nível médio.
-- Você na frente por 6 pontos ou mais: ele joga melhor.
-- Ele na frente por 6 ou mais: ele relaxa.
-
-Assim a partida fica disputada até o fim.
+- FÁCIL: ele hesita mais, erra mais o arremesso, quase não rouba nem
+  dá toco, e você rouba com facilidade.
+- MÉDIO: um adversário equilibrado.
+- DIFÍCIL: ele não hesita, acerta o tempo do arremesso, rouba e dá
+  toco com mais frequência, e roubar dele fica mais difícil.
 
 
 DICAS

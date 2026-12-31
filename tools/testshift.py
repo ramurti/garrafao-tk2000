@@ -31,7 +31,7 @@ for team in range(2):
         for s in range(7):
             k = (team * 12 + f) * 7 + s
             a = mem[lbl['SprLo'] + k] | mem[lbl['SprHi'] + k] << 8
-            m, p = S.shifted(S.team_rows(rows, team), s)
+            m, p = S.shifted(S.team_rows([S.solid(r) for r in rows], team), s)
             want = bytes(sum(m, []) + sum(p, []))
             if bytes(mem[a:a + 144]) != want:
                 bad += 1

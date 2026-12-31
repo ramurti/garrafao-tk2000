@@ -175,10 +175,20 @@ def shifted(rows, s, nb=3):
     return out_m, out_p
 
 
+def solid(r):
+    """a row with its inner gaps (between its first and last pair) black: the mask then hides a
+    figure behind it completely inside its outline (no mosaic of the two when they overlap)"""
+    k = [i for i, ch in enumerate(r) if ch != '.']
+    if not k:
+        return r
+    return r[:k[0]] + r[k[0]:k[-1] + 1].replace('.', 'K') + r[k[-1] + 1:]
+
+
 def compact(rows):
-    """per row: mask, white and team bits (16 bits each, bit i = pixel i of the figure)"""
+    """per row: mask, white and team bits (16 bits each, bit i = pixel i of the figure); the
+    row's inner gaps are black (solid)"""
     out = []
-    for r in rows:
+    for r in map(solid, rows):
         m = w = t = 0
         for i, ch in enumerate(r):
             if ch == '.':

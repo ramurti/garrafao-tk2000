@@ -263,52 +263,70 @@ Move:   lda     #0
         rts
 
 ; --- steals: a player of the other team touching the one who dribbles, with the ball low,
-; may take it (the computer's chance depends on its level)
-STEALHUM = 12                       ; the human's chance per frame, /256
+; may take it. You get a wider touch and a higher ball than the computer, and a chance that
+; depends on the level (as the computer's does)
+StealHum: .byte 0, 40, 24, 12       ; your chance per frame, /256, per level (easy, medium, hard)
+SBox:   .byte   4, 6                ; the touch: |dx| and |depth| at most (computer, you)
+SLow:   .byte   5, 9                ; the ball lower than this (in the dribble's bounce)
 Steal:  lda     stealwait
         beq     :+
         dec     stealwait
         rts
 :       lda     bstate
-        bne     @out
-        lda     goal
-        bne     @out
+        ora     goal
+        bne     @x0
         ldx     holder
         lda     Pjump,x
-        bne     @out
-        lda     bz
-        cmp     #5
-        bcs     @out
-        ldy     #0
+        beq     @go
+@x0:    rts
+@go:    ldy     #0
 @j:     tya
         eor     holder
         and     #1
         beq     @nj                 ; (the same team)
-        lda     Px,y
-        sec
-        sbc     Px,x
-        clc
-        adc     #4
-        cmp     #9
-        bcs     @nj
-        lda     Py,y
-        sec
-        sbc     Py,x
-        clc
-        adc     #4
-        cmp     #9
-        bcs     @nj
         lda     Pjump,y
         bne     @nj
-        sty     tmp2
-        jsr     Rnd
-        ldy     tmp2
+        lda     #0                  ; the stealer: 0 the computer, 1 you
         cpy     human
         bne     :+
-        cmp     #STEALHUM
+        lda     #1
+:       sta     tmp2
+        stx     tmp
+        tax
+        lda     bz
+        cmp     SLow,x
+        bcs     @nj1
+        lda     SBox,x
+        asl
+        sta     sbox2               ; (2 * box)
+        lda     SBox,x
+        ldx     tmp
+        clc                         ; |Px(y) - Px(x)| <= box
+        adc     Px,y
+        sec
+        sbc     Px,x
+        cmp     sbox2
+        beq     :+
+        bcs     @nj
+:       ldx     tmp2
+        lda     SBox,x
+        ldx     tmp
+        clc                         ; |Py(y) - Py(x)| <= box
+        adc     Py,y
+        sec
+        sbc     Py,x
+        cmp     sbox2
+        beq     :+
+        bcs     @nj
+:       sty     tmp2
+        jsr     Rnd
+        ldy     tmp2
+        ldx     level
+        cpy     human
+        bne     :+
+        cmp     StealHum,x
         jmp     @try
-:       ldx     level
-        cmp     CpuSteal,x
+:       cmp     CpuSteal,x
 @try:   bcs     @nj1
         lda     #4                  ; a little knock
         sta     thump
@@ -452,40 +470,10 @@ Dist:   lda     Px,x
         lda     #$FF
 :       rts
 
-; the computer's level from the lead: 3 when home leads by 6 or more, 1 when the visitors do,
-; else 2 (so the score stays close, as in the classics)
+; the computer's level: the menu's choice (1 easy, 2 medium, 3 hard)
 SetLevel:
-        lda     scoreV
-        jsr     Bin
-        sta     tmp
-        lda     scoreH
-        jsr     Bin
-        ldx     #2
-        sec
-        sbc     tmp
-        bmi     @neg
-        cmp     #6
-        bcc     @set
-        ldx     #3
-        bne     @set
-@neg:   cmp     #$FB                ; -5 .. -1: 2
-        bcs     @set
-        ldx     #1
-@set:   stx     level
-        rts
-
-; a BCD byte (0-99) in binary
-Bin:    pha
-        and     #$F0
-        lsr                         ; tens * 8
-        sta     binv
-        lsr
-        lsr                         ; tens * 2
+        lda     msel+2
         clc
-        adc     binv
-        sta     binv
-        pla
-        and     #$0F
-        clc
-        adc     binv
+        adc     #1
+        sta     level
         rts
