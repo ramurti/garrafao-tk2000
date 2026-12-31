@@ -209,6 +209,13 @@ dribbling, a jump shot with an arc, steals, and a computer that keeps the score 
   per frame). Your touch for a steal is wider than the computer's (6 pairs and 6 lines against
   4) and the ball may be higher in the dribble (under 9 against 5): with the two figures on top
   of each other for 1 s, in the emulator you stole 13, 10 and 5 times out of 15.
+- **The "little squares" were the disk interface** (31/12/2026, found from the owner's
+  screenshot): some figure shifts lived at `$C100-$C1FF`, under the ROM, but with the disk
+  interface plugged that page always reads the interface's boot ROM, even with the RAM
+  selected; those shifts were drawn as garbage (green and blue blocks) when the game ran from
+  the disk. The figures now start at `$C200` there (`src/shift.s`); a fuzz of random keys,
+  every frame checked for green or blue in the court, found them in 3 of 3 runs before and in
+  none of 8 runs after (disk and tape, 1 and 2 against 2).
 - **Overlapping players** (31/12/2026, after the owner saw "little squares" on their player
   when the computer came close): each figure's inner gaps (between the arms and the body,
   between the legs) are now black in its mask, so the figure in front hides the one behind

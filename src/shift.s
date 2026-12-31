@@ -206,6 +206,7 @@ Shift1: txa
 TeamLo: .byte   <$1555, <$2AAA          ; home: cyan (pixels 0, 2, 4...), visitors: red
 TeamHi: .byte   >$1555, >$2AAA
 ; the free RAM pieces for the figures: from the end of the program to page 2, then $0800-$1FFF,
-; then $C100-$CFFF and $F000-$FFF0 (under the ROM)
-RegStart: .byte >SprFree, $08, $C1, $F0
+; then $C200-$CFFF and $F000-$FFF0 (under the ROM; not $C100-$C1FF: with a disk interface
+; that page reads its ROM even with the RAM selected)
+RegStart: .byte >SprFree, $08, $C2, $F0
 RegEnd:   .byte $A0, $20, $D0, $FF
