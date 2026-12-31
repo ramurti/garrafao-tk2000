@@ -153,4 +153,4 @@ DICAS
 
 
 Garrafão é um jogo original: nome, jogadores, quadra, desenhos, sons
-e programa próprios. Projeto pessoal, não destinado à distribuição.
+e programa próprios. Software livre, licença GNU GPL versão 2.

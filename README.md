@@ -4,8 +4,13 @@
 court, art, sounds and code.
 
 To learn how this kind of game works on a small machine, Atari's *Basketball* (1978) was studied.
-That cartridge (`reference/basketball.a26`) is used only for the study. Nothing from it is copied
-into the game: no graphics, no code, no sound. This is a personal project, not for distribution.
+That cartridge was used only for the study and is not in this repository (to rerun the study
+tools, put your own copy at `reference/basketball.a26`). Nothing from it is copied into the game:
+no graphics, no code, no sound.
+
+**To play:** `dist/` has the tape (`garrafao.ct2`), the disk (`garrafao.dsk`) and the
+instructions in Portuguese (`INSTRUCOES.txt`). Free software under the GNU GPL version 2
+(`LICENSE`).
 
 ## 1. What the study found (`build/basketball.asm`)
 
