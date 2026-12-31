@@ -133,9 +133,8 @@ dribbling, a jump shot with an arc, steals, and a computer that keeps the score 
   frame); then 1 s with no steal.
 - **After a basket:** a pause of 1.5 s, then the other team restarts with the ball near the
   centre, on its own half; the defender in front of it.
-- **The tape** loads in about 75 s (steps 5a and 5b added the menu, the texts and 2 against 2; it
-  was 50 s). Step 7
-  will pack the program to shorten it.
+- **The tape** loads in about 82 s up to the title (the menu, texts, 2 against 2, sounds and title
+  made it grow from 50 s); the owner finds that fine, so the program is not packed.
 - **The menu** (`tools/mktext.py`, our own letters in `tools/font.py`): up/down choose the row,
   left/right the option, SPACE plays. The screen is a packed picture; the program draws only
   the marks (a red block before the active row, a cyan bar under each choice).
