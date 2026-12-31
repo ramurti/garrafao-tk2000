@@ -201,7 +201,8 @@ dribbling, a jump shot with an arc, steals, and a computer that keeps the score 
 - **The title tune** (`tools/mksounds.py`, our own, in G major, 4 bars and a rest, about 7.5 s,
   over and over): plays on the title screen once the figures are shifted, until SPACE. A note
   is a square wave (the buzzer's pulse routine, 20-cycle loops); SPACE is read every 1/16th.
-- **Instructions for the player:** `INSTRUCOES.txt` (in Portuguese).
+- **For the player:** `dist/` holds the tape (`garrafao.ct2`), the disk (`garrafao.dsk`) and the
+  instructions (`INSTRUCOES.txt`, in Portuguese); `make` refreshes the tape and the disk there.
 - **The computer's level** follows the score (no separate variable now: it is computed from
   the two scores at each restart).
 

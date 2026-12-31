@@ -4,7 +4,14 @@ SDL_INC    ?= /opt/homebrew/include/SDL2
 SDL_LIB    ?= /opt/homebrew/lib
 EMU_SRC     = Bus.cpp Cpu6502.cpp Rom.cpp Ram.cpp Video.cpp Audio.cpp Keyboard.cpp Tape.cpp Disk.cpp
 
-all: build/garrafao.ct2 build/garrafao.dsk
+all: build/garrafao.ct2 build/garrafao.dsk dist
+
+# what a player needs: the tape, the disk and the instructions (dist/INSTRUCOES.txt)
+dist: build/garrafao.ct2 build/garrafao.dsk
+	mkdir -p dist
+	cp build/garrafao.ct2 build/garrafao.dsk dist/
+
+.PHONY: dist disk
 
 build/court.lz build/three.inc: tools/mkcourt.py tools/mockup.py tools/tkimg.py tools/lz.py
 	mkdir -p build
