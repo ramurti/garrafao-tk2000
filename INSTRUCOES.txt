@@ -8,11 +8,22 @@ ciano) contra o computador (time vermelho).
 COMO CARREGAR
 -------------
 
+Pela fita:
+
 1. Ligue o TK2000 e digite LOADT, depois RETURN.
 2. Toque a fita GARRAFAO.CT2 (no emulador: abra o arquivo .ct2 e dê
    Play).
-3. A carga leva cerca de 70 segundos. Depois o próprio TK2000 prepara
-   os jogadores (2 segundos) e o menu aparece sozinho.
+3. A carga leva cerca de 80 segundos.
+
+Pelo disquete (com a interface de disco):
+
+1. Coloque o disquete GARRAFAO.DSK no drive 1.
+2. Ligue o TK2000, digite CALL 49408 e RETURN.
+3. A carga leva poucos segundos.
+
+Nos dois casos aparece a tela de título. O TK2000 prepara os
+jogadores (2 segundos) e então toca a música do jogo. Aperte ESPAÇO
+para ir ao menu.
 
 
 O MENU
@@ -78,9 +89,13 @@ AS REGRAS
   pontos. Vale onde estavam os pés de quem arremessou.
 - Depois de uma cesta, o outro time recomeça com a bola, no meio da
   quadra.
-- Roubo de bola: encostar em quem está driblando, com a bola baixa,
-  pode tirar a bola dele. Depois de um roubo há um segundo sem novo
-  roubo. O computador também rouba.
+- Roubo de bola: não há tecla para roubar. Fique colado em quem está
+  driblando, com os dois bonecos quase um em cima do outro, e o jogo
+  tenta o roubo sozinho a cada instante em que a bola está baixa, no
+  quique do drible. A chance é pequena a cada instante, mas somada
+  ela cresce: uns 2 segundos colado costumam bastar. Não vale se um
+  dos dois estiver no ar (pulando você não rouba). Depois de um roubo
+  há um segundo sem novo roubo. O computador rouba do mesmo jeito.
 - Toco: um jogador que está no ar pega o arremesso do adversário se a
   bola passar pelas mãos dele.
 - Passe: nos primeiros momentos só o companheiro pode pegar a bola.
@@ -124,8 +139,10 @@ DICAS
 
 - Para arremessar de 3 sem a marcação em cima, contorne o defensor
   pelo fundo ou pela frente da quadra antes de pular.
-- Na defesa, fique entre o atacante e a cesta. Encoste nele para
-  tentar o roubo, e pule quando ele pular.
+- Na defesa, fique entre o atacante e a cesta. Para roubar, chegue
+  pela frente, no caminho da cesta que ele ataca, e acompanhe o
+  movimento dele com as setas: correndo atrás você quase nunca fica
+  colado tempo suficiente. E pule quando ele pular, para o toco.
 - No 2 contra 2, se o defensor colar em você, passe a bola. O
   companheiro costuma estar livre do outro lado.
 

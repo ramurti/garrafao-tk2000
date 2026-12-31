@@ -4,7 +4,7 @@ SDL_INC    ?= /opt/homebrew/include/SDL2
 SDL_LIB    ?= /opt/homebrew/lib
 EMU_SRC     = Bus.cpp Cpu6502.cpp Rom.cpp Ram.cpp Video.cpp Audio.cpp Keyboard.cpp Tape.cpp Disk.cpp
 
-all: build/garrafao.ct2
+all: build/garrafao.ct2 build/garrafao.dsk
 
 build/court.lz build/three.inc: tools/mkcourt.py tools/mockup.py tools/tkimg.py tools/lz.py
 	mkdir -p build
@@ -32,6 +32,12 @@ build/garrafao.bin: src/*.s cfg/garrafao.cfg build/court.lz build/three.inc buil
 
 build/garrafao.ct2: build/garrafao.bin tools/mkct2.py
 	$(PY) tools/mkct2.py build/garrafao.bin 0x4000 0x4000 GARRAF $@
+
+# the disk: the same program, booted by the disk interface (CALL 49408)
+disk: build/garrafao.dsk
+
+build/garrafao.dsk: build/garrafao.bin tools/mkdsk.py tools/boot.s tools/raw.cfg
+	$(PY) tools/mkdsk.py $@ build/garrafao.bin@4000 4000
 
 build/run: tools/harness/run.cpp $(addprefix $(TK2000_SRC)/,$(EMU_SRC))
 	c++ -std=c++17 -O2 -w -I$(TK2000_SRC) -I$(SDL_INC) -include $(TK2000_SRC)/pch.h \

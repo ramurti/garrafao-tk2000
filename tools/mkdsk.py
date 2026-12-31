@@ -45,8 +45,8 @@ def main():
                     '-D', 'HIGH_FIRST=$%02X' % high_first, '-D', 'HIGH_PAGES=%d' % len(high),
                     '-D', 'START=$%04X' % start,
                     '-o', os.path.join(B, 'boot.o'), '-l', os.path.join(B, 'boot.lst'),
-                    os.path.join(ROOT, 'src', 'boot.s')], check=True)
-    subprocess.run(['ld65', '-C', os.path.join(ROOT, 'cfg', 'raw.cfg'), '-o', os.path.join(B, 'boot.bin'),
+                    os.path.join(ROOT, 'tools', 'boot.s')], check=True)
+    subprocess.run(['ld65', '-C', os.path.join(ROOT, 'tools', 'raw.cfg'), '-o', os.path.join(B, 'boot.bin'),
                     os.path.join(B, 'boot.o')], check=True)
     boot = open(os.path.join(B, 'boot.bin'), 'rb').read()
     assert len(boot) <= 4 * 256
